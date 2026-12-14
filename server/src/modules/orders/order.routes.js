@@ -1,0 +1,31 @@
+import express from 'express';
+import {
+  placeOrder,
+  getMyOrders,
+  getOrderDetail,
+  trackOrder,
+  cancelMyOrder,
+  returnMyOrder,
+  sendOrderInvoice,
+  getAllOrdersAdmin,
+  updateOrderStatus,
+} from './order.controller.js';
+import { optionalAuth, authenticate } from '../../middleware/auth.middleware.js';
+import { requireAdmin } from '../../middleware/role.middleware.js';
+
+const router = express.Router();
+
+// Storefront & Customer routes
+router.post('/checkout', optionalAuth, placeOrder);
+router.get('/my-orders', authenticate, getMyOrders);
+router.post('/track', trackOrder);
+router.get('/:id', optionalAuth, getOrderDetail);
+router.post('/:id/cancel', authenticate, cancelMyOrder);
+router.post('/:id/return', authenticate, returnMyOrder);
+router.post('/:id/send-invoice', authenticate, sendOrderInvoice);
+
+// Admin routes
+router.get('/admin/all', authenticate, requireAdmin, getAllOrdersAdmin);
+router.patch('/admin/:id/status', authenticate, requireAdmin, updateOrderStatus);
+
+export default router;

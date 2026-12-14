@@ -1,0 +1,48 @@
+{
+  "rewrites": [
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/api/robots"
+    },
+    {
+      "source": "/",
+      "destination": "/api/seo-render?path=/"
+    },
+    {
+      "source": "/product/:slug",
+      "destination": "/api/seo-render?path=/product/:slug"
+    },
+    {
+      "source": "/products/:slug",
+      "destination": "/api/seo-render?path=/products/:slug"
+    },
+    {
+      "source": "/collection/:slug",
+      "destination": "/api/seo-render?path=/collection/:slug"
+    },
+    {
+      "source": "/collections/:slug",
+      "destination": "/api/seo-render?path=/collections/:slug"
+    },
+    {
+      "source": "/category/:slug",
+      "destination": "/api/seo-render?path=/category/:slug"
+    },
+    {
+      "source": "/page/:slug",
+      "destination": "/api/seo-render?path=/page/:slug"
+    },
+    {
+      "source": "/contact",
+      "destination": "/api/seo-render?path=/contact"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

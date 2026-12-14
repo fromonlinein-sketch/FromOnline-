@@ -1,0 +1,44 @@
+import express from 'express';
+import authRoutes from './modules/auth/auth.routes.js';
+import userRoutes from './modules/users/user.routes.js';
+import productRoutes from './modules/products/product.routes.js';
+import categoryRoutes from './modules/categories/category.routes.js';
+import collectionRoutes from './modules/collections/collection.routes.js';
+import bannerRoutes from './modules/banners/banner.routes.js';
+import siteSettingsRoutes from './modules/siteSettings/siteSettings.routes.js';
+import pageRoutes from './modules/pages/page.routes.js';
+import faqRoutes from './modules/faqs/faq.routes.js';
+import reviewRoutes from './modules/reviews/review.routes.js';
+import cartRoutes from './modules/cart/cart.routes.js';
+import wishlistRoutes from './modules/wishlist/wishlist.routes.js';
+import orderRoutes from './modules/orders/order.routes.js';
+import paymentRoutes from './modules/payments/payment.routes.js';
+import couponRoutes from './modules/coupons/coupon.routes.js';
+import enquiryRoutes from './modules/enquiries/enquiry.routes.js';
+import uploadRoutes from './modules/uploads/upload.routes.js';
+import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
+import feedRoutes from './modules/feed/feed.routes.js';
+
+const router = express.Router();
+
+router.use('/auth', authRoutes);
+router.use('/users', userRoutes);
+router.use('/products', productRoutes);
+router.use('/categories', categoryRoutes);
+router.use('/collections', collectionRoutes);
+router.use('/banners', bannerRoutes);
+router.use('/site-settings', siteSettingsRoutes);
+router.use('/pages', pageRoutes);
+router.use('/faqs', faqRoutes);
+router.use('/reviews', reviewRoutes);
+router.use('/cart', cartRoutes);
+router.use('/wishlist', wishlistRoutes);
+router.use('/orders', orderRoutes);
+router.use('/payments', paymentRoutes);
+router.use('/coupons', couponRoutes);
+router.use('/enquiries', enquiryRoutes);
+router.use('/uploads', uploadRoutes);
+router.use('/dashboard', dashboardRoutes);
+router.use('/feed', feedRoutes);
+
+export default router;
