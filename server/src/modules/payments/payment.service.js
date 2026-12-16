@@ -1,19 +1,42 @@
 import crypto from 'crypto';
-import razorpay from '../../config/razorpay.js';
-import { ENV } from '../../config/env.js';
+import { getRazorpayClient } from '../../config/razorpay.js';
+import { ENV, isWorkersRuntime } from '../../config/env.js';
 import { Order } from '../orders/order.model.js';
 import { sendOrderInvoiceEmail } from '../orders/order.service.js';
 import { ApiError } from '../../utils/ApiError.js';
+
+const createRazorpayOrderViaFetch = async (payload) => {
+  const authToken = Buffer.from(`${ENV.RAZORPAY_KEY_ID}:${ENV.RAZORPAY_KEY_SECRET}`).toString('base64');
+  const res = await fetch('https://api.razorpay.com/v1/orders', {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${authToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = await res.json();
+  if (!res.ok || data.error) {
+    throw new ApiError(res.status || 502, data?.error?.description || 'Razorpay order creation failed');
+  }
+  return data;
+};
 
 export const createRazorpayOrderService = async (orderId) => {
   const order = await Order.findById(orderId);
   if (!order) throw new ApiError(404, 'Order not found');
 
   const amountInPaise = Math.round(order.total * 100);
+  const razorpay = getRazorpayClient();
 
   // If Razorpay SDK is configured with live/test API keys
-  if (razorpay && ENV.RAZORPAY_KEY_ID !== 'rzp_test_placeholder') {
-    const razorpayOrder = await razorpay.orders.create({
+  if (
+    ENV.RAZORPAY_KEY_ID &&
+    ENV.RAZORPAY_KEY_SECRET &&
+    ENV.RAZORPAY_KEY_ID !== 'rzp_test_placeholder'
+  ) {
+    const payload = {
       amount: amountInPaise,
       currency: 'INR',
       receipt: order.orderNumber,
@@ -21,7 +44,11 @@ export const createRazorpayOrderService = async (orderId) => {
         orderId: String(order._id),
         customerEmail: order.customerEmail,
       },
-    });
+    };
+
+    const razorpayOrder = isWorkersRuntime() || !razorpay
+      ? await createRazorpayOrderViaFetch(payload)
+      : await razorpay.orders.create(payload);
 
     order.paymentDetails.razorpayOrderId = razorpayOrder.id;
     await order.save();

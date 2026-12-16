@@ -9,6 +9,9 @@ yarn-error.log*
 coverage/
 .turbo/
 .tmp/
+.wrangler/
+.dev.vars
+.dev.vars.*
 .env
 .env.*
 !.env.example

@@ -1,7 +1,34 @@
 {
-    "$schema": "node_modules/wrangler/config-schema.json",
-    "name": "fromonline-api",
-    "main": "src/worker.js",
-    "compatibility_date": "2026-12-15",
-    "workers_dev": true
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "fromonline-api",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-04-26",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "alias": {
+    "mongoose": "./node_modules/mongoose/index.js"
+  },
+  "vars": {
+    "NODE_ENV": "production",
+    "CLIENT_URL": "https://fromonline.in,https://www.fromonline.in,https://form-ecommerce.vercel.app",
+    "SITE_URL": "https://form-ecommerce.vercel.app",
+    "JWT_EXPIRES_IN": "7d",
+    "ADMIN_NAME": "FORM Administrator",
+    "ADMIN_EMAIL": "admin@form.com",
+    "EMAIL_FROM": "\"FROM Official\" <noreply@form.clothing>"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "BACKEND_SERVER",
+        "class_name": "BackendServer"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["BackendServer"]
+    }
+  ]
 }

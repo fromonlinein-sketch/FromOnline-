@@ -3,44 +3,56 @@ import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 
-export const HeroSlider = ({ banners = [] }) => {
+const FALLBACK_SLIDES = [
+  {
+    title: "ALL-SEASON EDIT '26",
+    tag: "FROM MEN'S DROP 01",
+    ctaText: 'SHOP NOW',
+    ctaLink: '/collection/summer-shift-26',
+    desktopImage: {
+      url: '/images/hero-banner-1.jpg',
+    },
+  },
+  {
+    title: 'EVERYDAY MENSWEAR',
+    tag: 'BREATHABLE 240-280 GSM',
+    ctaText: 'SHOP NOW',
+    ctaLink: '/category/all-products',
+    desktopImage: {
+      url: '/images/hero-banner-2.jpg',
+    },
+  },
+];
+
+export const HeroSlider = ({ banners = [], isLoading = false }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const heroSlides = banners.filter((b) => b.placement === 'hero');
-
-  const slides =
-    heroSlides.length > 0
-      ? heroSlides
-      : [
-        {
-          title: "ALL-SEASON EDIT '26",
-          tag: "FROM MEN'S DROP 01",
-          ctaText: 'SHOP NOW',
-          ctaLink: '/collection/summer-shift-26',
-          desktopImage: {
-            url: 'https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?auto=format&fit=crop&w=1920&q=85',
-          },
-        },
-        {
-          title: 'EVERYDAY MENSWEAR',
-          tag: 'BREATHABLE 240-280 GSM',
-          ctaText: 'SHOP NOW',
-          ctaLink: '/category/all-products',
-          desktopImage: {
-            url: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=1920&q=85',
-          },
-        },
-      ];
+  const slides = heroSlides.length > 0 ? heroSlides : FALLBACK_SLIDES;
 
   useEffect(() => {
-    if (slides.length <= 1) return;
+    setCurrentIndex(0);
+  }, [slides.length]);
+
+  useEffect(() => {
+    if (isLoading || slides.length <= 1) return;
     const interval = setInterval(() => {
       setCurrentIndex((prev) => (prev + 1) % slides.length);
     }, 6500);
     return () => clearInterval(interval);
-  }, [slides.length]);
+  }, [isLoading, slides.length]);
 
-  const currentSlide = slides[currentIndex];
+  if (isLoading && heroSlides.length === 0) {
+    return (
+      <div
+        aria-label="Loading hero banner"
+        className="relative w-full h-[56vh] sm:h-[65vh] md:h-[72vh] min-h-[420px] max-h-[680px] bg-form-black animate-pulse"
+      />
+    );
+  }
+
+  const safeIndex = currentIndex % slides.length;
+  const currentSlide = slides[safeIndex];
 
   const handlePrev = () => {
     setCurrentIndex((prev) => (prev - 1 + slides.length) % slides.length);
@@ -55,7 +67,7 @@ export const HeroSlider = ({ banners = [] }) => {
       {/* Background Images */}
       <AnimatePresence mode="wait">
         <motion.div
-          key={currentIndex}
+          key={safeIndex}
           initial={{ opacity: 0, scale: 1.04 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0 }}
@@ -75,7 +87,7 @@ export const HeroSlider = ({ banners = [] }) => {
       <div className="relative z-10 h-full max-w-5xl mx-auto px-4 flex flex-col items-center justify-end pb-12 sm:pb-16 text-center">
         {currentSlide.tag && (
           <motion.span
-            key={`tag-${currentIndex}`}
+            key={`tag-${safeIndex}`}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.15 }}
@@ -86,7 +98,7 @@ export const HeroSlider = ({ banners = [] }) => {
         )}
 
         <motion.h1
-          key={`title-${currentIndex}`}
+          key={`title-${safeIndex}`}
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.25, duration: 0.5 }}
@@ -140,7 +152,7 @@ export const HeroSlider = ({ banners = [] }) => {
             <button
               key={idx}
               onClick={() => setCurrentIndex(idx)}
-              className={`rounded-full transition-all duration-300 ${currentIndex === idx
+              className={`rounded-full transition-all duration-300 ${safeIndex === idx
                 ? 'w-2 h-2 bg-white'
                 : 'w-1.5 h-1.5 bg-white/50 hover:bg-white/80'
                 }`}
