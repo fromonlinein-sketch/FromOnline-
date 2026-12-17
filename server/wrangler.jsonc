@@ -15,7 +15,8 @@
     "JWT_EXPIRES_IN": "7d",
     "ADMIN_NAME": "FORM Administrator",
     "ADMIN_EMAIL": "admin@form.com",
-    "EMAIL_FROM": "\"FROM Official\" <noreply@form.clothing>"
+    "EMAIL_FROM": "\"FROM Official\" <noreply@form.clothing>",
+    "PICKUP_LOCATION": "Primary"
   },
   "durable_objects": {
     "bindings": [

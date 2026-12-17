@@ -100,4 +100,17 @@ export const ENV = {
   get RESEND_API_KEY() {
     return clean(process.env.RESEND_API_KEY, '');
   },
+
+  get SHIPROCKET_EMAIL() {
+    return clean(process.env.SHIPROCKET_EMAIL, '');
+  },
+  get SHIPROCKET_PASSWORD() {
+    return clean(process.env.SHIPROCKET_PASSWORD, '');
+  },
+  get PICKUP_LOCATION() {
+    return clean(process.env.PICKUP_LOCATION, 'Primary');
+  },
+  get PICKUP_POSTCODE() {
+    return clean(process.env.PICKUP_POSTCODE, '');
+  },
 };

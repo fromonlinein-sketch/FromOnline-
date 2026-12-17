@@ -9,6 +9,14 @@
       "destination": "/api/robots"
     },
     {
+      "source": "/llms.txt",
+      "destination": "/api/llms"
+    },
+    {
+      "source": "/llms-full.txt",
+      "destination": "/api/llms?full=1"
+    },
+    {
       "source": "/",
       "destination": "/api/seo-render?path=/"
     },

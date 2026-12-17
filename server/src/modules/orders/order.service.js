@@ -5,6 +5,7 @@ import { validateAndDecrementStock, restoreStock } from '../products/product.ser
 import { getNextSequence } from '../../utils/counter.util.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { sendEmail } from '../../utils/sendEmail.js';
+import { shipOrderWorkflow } from '../shiprocket/shiprocket.service.js';
 
 export const sendOrderInvoiceEmail = async (order) => {
   if (!order?.customerEmail) return;
@@ -144,6 +145,7 @@ export const createNewOrder = async ({
       paymentMethod,
       paymentStatus: 'PENDING',
       orderStatus: initialStatus,
+      shippingStatus: isOnline ? 'pending_payment' : 'pending_shipment',
       tracking: {
         statusUpdates: [
           {
@@ -157,8 +159,9 @@ export const createNewOrder = async ({
       },
     });
 
-    // 7. For COD, send order confirmation & tax invoice immediately; for Online, wait until payment is verified
+    // 7. For COD, auto-trigger Shiprocket & send invoice immediately; for Online, wait until payment is verified
     if (!isOnline) {
+      await shipOrderWorkflow(order, { throwOnError: false });
       sendOrderInvoiceEmail(order).catch((e) => console.error('Order invoice email error:', e));
     }
 

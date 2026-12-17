@@ -6,6 +6,7 @@ import { Drawer } from '../ui/Drawer';
 import { CartItem } from './CartItem';
 import { OrderSummary } from './OrderSummary';
 import { CouponInput } from './CouponInput';
+import { PincodeChecker } from '../shipping/PincodeChecker';
 import { Button } from '../ui/Button';
 import { formatPrice } from '@/utils/formatPrice';
 
@@ -52,6 +53,7 @@ export const CartDrawer = () => {
           {/* Cart Footer / Checkout summary */}
           <div className="border-t border-form-border bg-form-bone p-6 space-y-4">
             <CouponInput />
+            <PincodeChecker compact />
             <OrderSummary isDrawer />
 
             <div className="flex flex-col gap-2 pt-2">

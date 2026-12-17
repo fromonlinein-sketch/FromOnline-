@@ -10,6 +10,7 @@ import {
   getAllOrdersAdmin,
   updateOrderStatus,
 } from './order.controller.js';
+import { trackOrderShipment, adminShipOrder } from '../shiprocket/shiprocket.controller.js';
 import { optionalAuth, authenticate } from '../../middleware/auth.middleware.js';
 import { requireAdmin } from '../../middleware/role.middleware.js';
 
@@ -19,6 +20,7 @@ const router = express.Router();
 router.post('/checkout', optionalAuth, placeOrder);
 router.get('/my-orders', authenticate, getMyOrders);
 router.post('/track', trackOrder);
+router.get('/:id/track', authenticate, trackOrderShipment);
 router.get('/:id', optionalAuth, getOrderDetail);
 router.post('/:id/cancel', authenticate, cancelMyOrder);
 router.post('/:id/return', authenticate, returnMyOrder);
@@ -27,5 +29,6 @@ router.post('/:id/send-invoice', authenticate, sendOrderInvoice);
 // Admin routes
 router.get('/admin/all', authenticate, requireAdmin, getAllOrdersAdmin);
 router.patch('/admin/:id/status', authenticate, requireAdmin, updateOrderStatus);
+router.post('/admin/:id/ship', authenticate, requireAdmin, adminShipOrder);
 
 export default router;

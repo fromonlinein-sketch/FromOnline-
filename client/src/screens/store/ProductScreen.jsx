@@ -15,6 +15,7 @@ import { SizeSelector } from '@/components/product/SizeSelector';
 import { PriceTag } from '@/components/product/PriceTag';
 import { StickyAddToCart } from '@/components/product/StickyAddToCart';
 import { ProductGrid } from '@/components/product/ProductGrid';
+import { PincodeChecker } from '@/components/shipping/PincodeChecker';
 import { Accordion } from '@/components/ui/Accordion';
 import { Rating } from '@/components/ui/Rating';
 import { Button } from '@/components/ui/Button';
@@ -428,6 +429,8 @@ export const ProductScreen = () => {
                 Instant Buy Now →
               </Button>
             </div>
+
+            <PincodeChecker />
 
             {/* Flipkart-style Delivery Details Card */}
             <div className="p-4 bg-white border border-form-border/80 rounded-lg space-y-2.5 text-xs">
