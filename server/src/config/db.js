@@ -9,6 +9,18 @@ export const connectDB = async () => {
   }
 
   const inWorkers = isWorkersRuntime();
+  const isProdOrEdge = inWorkers || process.env.VERCEL || ENV.NODE_ENV === 'production';
+
+  if (
+    isProdOrEdge &&
+    (!process.env.MONGODB_URI ||
+      ENV.MONGODB_URI.includes('127.0.0.1') ||
+      ENV.MONGODB_URI.includes('localhost'))
+  ) {
+    throw new Error(
+      'MONGODB_URI secret is missing in Cloudflare Workers (currently falling back to localhost). Add MONGODB_URI in Cloudflare Dashboard -> Workers & Pages -> fromonline -> Settings -> Variables and Secrets, or run: npx wrangler secret put MONGODB_URI'
+    );
+  }
 
   try {
     // Attempt connecting to configured MONGODB_URI first

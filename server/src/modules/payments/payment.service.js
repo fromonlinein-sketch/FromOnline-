@@ -18,16 +18,28 @@ const createRazorpayOrderViaFetch = async (payload) => {
 
   const data = await res.json();
   if (!res.ok || data.error) {
-    throw new ApiError(res.status || 502, data?.error?.description || 'Razorpay order creation failed');
+    const status = res.status === 401 ? 401 : 500;
+    throw new ApiError(status, data?.error?.description || 'Razorpay order creation failed');
   }
   return data;
+};
+
+const safeSignatureMatch = (expected, actual) => {
+  const expectedBuf = Buffer.from(String(expected), 'utf8');
+  const actualBuf = Buffer.from(String(actual), 'utf8');
+  if (expectedBuf.length !== actualBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, actualBuf);
 };
 
 export const createRazorpayOrderService = async (orderId) => {
   const order = await Order.findById(orderId);
   if (!order) throw new ApiError(404, 'Order not found');
 
-  const amountInPaise = Math.round(order.total * 100);
+  const amountInPaise = Math.round(Number(order.total) * 100);
+  if (!Number.isFinite(amountInPaise) || amountInPaise < 100) {
+    throw new ApiError(400, 'Minimum payment amount is ₹1 (100 paise)');
+  }
+
   const razorpay = getRazorpayClient();
 
   // If Razorpay SDK is configured with live/test API keys
@@ -46,14 +58,24 @@ export const createRazorpayOrderService = async (orderId) => {
       },
     };
 
-    const razorpayOrder = isWorkersRuntime() || !razorpay
-      ? await createRazorpayOrderViaFetch(payload)
-      : await razorpay.orders.create(payload);
+    let razorpayOrder;
+    try {
+      razorpayOrder =
+        isWorkersRuntime() || !razorpay
+          ? await createRazorpayOrderViaFetch(payload)
+          : await razorpay.orders.create(payload);
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+      const status = err?.statusCode === 401 ? 401 : 500;
+      const msg = err?.error?.description || err?.message || 'Razorpay order creation failed';
+      throw new ApiError(status, msg);
+    }
 
     order.paymentDetails.razorpayOrderId = razorpayOrder.id;
     await order.save();
 
     return {
+      order_id: razorpayOrder.id,
       razorpayOrderId: razorpayOrder.id,
       amount: razorpayOrder.amount,
       currency: razorpayOrder.currency,
@@ -67,6 +89,7 @@ export const createRazorpayOrderService = async (orderId) => {
   await order.save();
 
   return {
+    order_id: simulatedOrderId,
     razorpayOrderId: simulatedOrderId,
     amount: amountInPaise,
     currency: 'INR',
@@ -81,18 +104,33 @@ export const verifyRazorpayPaymentService = async ({
   razorpayPaymentId,
   razorpaySignature,
 }) => {
+  if (!orderId || !razorpayOrderId || !razorpayPaymentId) {
+    throw new ApiError(400, 'orderId, razorpayOrderId, and razorpayPaymentId are required');
+  }
+
   const order = await Order.findById(orderId);
   if (!order) throw new ApiError(404, 'Order not found');
 
+  if (
+    order.paymentDetails?.razorpayOrderId &&
+    order.paymentDetails.razorpayOrderId !== razorpayOrderId
+  ) {
+    throw new ApiError(400, 'Razorpay order ID mismatch for this order');
+  }
+
   // If in live/test mode with secret key
   if (ENV.RAZORPAY_KEY_SECRET && ENV.RAZORPAY_KEY_SECRET !== 'rzp_test_secret_placeholder') {
+    if (!razorpaySignature) {
+      throw new ApiError(400, 'razorpaySignature is required');
+    }
+
     const body = `${razorpayOrderId}|${razorpayPaymentId}`;
     const expectedSignature = crypto
       .createHmac('sha256', ENV.RAZORPAY_KEY_SECRET)
-      .update(body.toString())
+      .update(body)
       .digest('hex');
 
-    if (expectedSignature !== razorpaySignature) {
+    if (!safeSignatureMatch(expectedSignature, razorpaySignature)) {
       order.paymentStatus = 'FAILED';
       await order.save();
       throw new ApiError(400, 'Payment signature verification failed');

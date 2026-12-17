@@ -236,9 +236,11 @@ export const CheckoutScreen = () => {
       if (paymentMethod === 'RAZORPAY') {
         const razorpayOrderRes = await paymentsApi.createRazorpayOrder(order._id);
         const razorpayData = razorpayOrderRes?.data;
+        const rzpKeyId = razorpayData?.keyId || import.meta.env.VITE_RAZORPAY_KEY_ID;
+        const rzpOrderId = razorpayData?.order_id || razorpayData?.razorpayOrderId;
 
         // If real Razorpay keys are configured on server, open official Razorpay Checkout
-        if (!razorpayData?.isSimulated && razorpayData?.keyId) {
+        if (!razorpayData?.isSimulated && rzpKeyId && rzpOrderId) {
           const loaded = await new Promise((resolve) => {
             if (window.Razorpay) return resolve(true);
             const script = document.createElement('script');
@@ -248,52 +250,69 @@ export const CheckoutScreen = () => {
             document.body.appendChild(script);
           });
 
-          if (loaded && window.Razorpay) {
-            const rzp = new window.Razorpay({
-              key: razorpayData.keyId,
-              amount: razorpayData.amount,
-              currency: razorpayData.currency || 'INR',
-              name: 'FROM',
-              description: `Order #${order.orderNumber}`,
-              order_id: razorpayData.razorpayOrderId,
-              prefill: {
-                name: shippingData.name,
-                email: shippingData.email,
-                contact: shippingData.phone,
-              },
-              theme: { color: '#c85a2b' },
-              handler: async (response) => {
-                try {
-                  await paymentsApi.verifyPayment({
-                    orderId: order._id,
-                    razorpayOrderId: response.razorpay_order_id,
-                    razorpayPaymentId: response.razorpay_payment_id,
-                    razorpaySignature: response.razorpay_signature,
-                  });
-                  await clearCart();
-                  navigate(`/order-success/${order.orderNumber}`);
-                } catch (err) {
-                  addToast({ type: 'error', message: err.message || 'Payment verification failed' });
-                }
-              },
-              modal: {
-                ondismiss: () => {
-                  addToast({
-                    type: 'error',
-                    message: 'Payment not completed. Order will not be confirmed until payment is received.',
-                  });
-                },
-              },
+          if (!loaded || !window.Razorpay) {
+            addToast({
+              type: 'error',
+              message: 'Unable to load Razorpay Checkout. Please check your internet connection and try again.',
             });
-            rzp.open();
             return;
           }
+
+          const rzp = new window.Razorpay({
+            key: rzpKeyId,
+            amount: razorpayData.amount,
+            currency: razorpayData.currency || 'INR',
+            name: 'FROM',
+            description: `Order #${order.orderNumber}`,
+            order_id: rzpOrderId,
+            prefill: {
+              name: shippingData.name,
+              email: shippingData.email,
+              contact: shippingData.phone,
+            },
+            theme: { color: '#c85a2b' },
+            handler: async (response) => {
+              try {
+                await paymentsApi.verifyPayment({
+                  orderId: order._id,
+                  razorpayOrderId: response.razorpay_order_id,
+                  razorpayPaymentId: response.razorpay_payment_id,
+                  razorpaySignature: response.razorpay_signature,
+                });
+                trackPurchase(order);
+                await clearCart();
+                navigate(`/order-success/${order.orderNumber}`);
+              } catch (err) {
+                addToast({ type: 'error', message: err.message || 'Payment verification failed' });
+              }
+            },
+            modal: {
+              ondismiss: () => {
+                addToast({
+                  type: 'error',
+                  message: 'Payment not completed. Order will not be confirmed until payment is received.',
+                });
+              },
+            },
+          });
+
+          rzp.on('payment.failed', (response) => {
+            addToast({
+              type: 'error',
+              message:
+                response?.error?.description ||
+                'Payment failed. Please try again or choose another payment method.',
+            });
+          });
+
+          rzp.open();
+          return;
         }
 
         // Fallback to QR / UPI App / Card / NetBanking modal in test/simulated mode
         setPendingPayment({
           order,
-          razorpayOrderId: razorpayData?.razorpayOrderId || `rzp_ord_${Date.now()}`,
+          razorpayOrderId: rzpOrderId || `rzp_ord_${Date.now()}`,
         });
         return;
       }
