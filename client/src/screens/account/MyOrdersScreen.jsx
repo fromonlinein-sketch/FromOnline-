@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Package, Star, ChevronRight, RotateCcw } from 'lucide-react';
+import { Package, Star, ChevronRight, RotateCcw, Truck, Loader2, AlertCircle } from 'lucide-react';
 import { ordersApi } from '@/api/orders.api';
 import { formatPrice } from '@/utils/formatPrice';
 import { Loader } from '@/components/ui/Loader';
@@ -9,6 +9,25 @@ import { Button } from '@/components/ui/Button';
 
 export const MyOrdersScreen = () => {
   const [activeTab, setActiveTab] = useState('all');
+  const [liveTrackingMap, setLiveTrackingMap] = useState({});
+  const [trackingLoadingId, setTrackingLoadingId] = useState(null);
+  const [trackingErrorMap, setTrackingErrorMap] = useState({});
+
+  const handleLiveTrack = async (orderId) => {
+    try {
+      setTrackingLoadingId(orderId);
+      setTrackingErrorMap((prev) => ({ ...prev, [orderId]: '' }));
+      const res = await ordersApi.getLiveTracking(orderId);
+      setLiveTrackingMap((prev) => ({ ...prev, [orderId]: res?.data }));
+    } catch (err) {
+      setTrackingErrorMap((prev) => ({
+        ...prev,
+        [orderId]: err.message || 'Unable to fetch live tracking',
+      }));
+    } finally {
+      setTrackingLoadingId(null);
+    }
+  };
 
   const { data, isLoading } = useQuery({
     queryKey: ['my-orders'],
@@ -208,6 +227,21 @@ export const MyOrdersScreen = () => {
                           <p className="text-[11px] text-form-muted pl-4.5">
                             {statusMeta.sub}
                           </p>
+                          {(order.awbCode || order.courierName || order.shippingStatus) && (
+                            <div className="flex flex-wrap items-center gap-2 pl-4.5 pt-1 font-mono text-[10px] text-form-black/80">
+                              <span className="px-1.5 py-0.5 bg-form-bone border border-form-border/60 uppercase">
+                                {String(order.shippingStatus || 'pending_shipment').replace(/_/g, ' ')}
+                              </span>
+                              {(order.courierName || order.tracking?.carrier) && (
+                                <span>{order.courierName || order.tracking?.carrier}</span>
+                              )}
+                              {(order.awbCode || order.tracking?.trackingNumber) && (
+                                <span className="text-form-copper font-bold">
+                                  AWB: {order.awbCode || order.tracking?.trackingNumber}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
 
                         <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -227,6 +261,24 @@ export const MyOrdersScreen = () => {
                               </Link>
                             </>
                           )}
+                          {idx === 0 && (
+                            <button
+                              type="button"
+                              onClick={() => handleLiveTrack(order._id)}
+                              disabled={trackingLoadingId === order._id}
+                              className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-form-copper hover:underline disabled:opacity-50"
+                            >
+                              {trackingLoadingId === order._id ? (
+                                <>
+                                  <Loader2 className="w-3 h-3 animate-spin" /> Checking...
+                                </>
+                              ) : (
+                                <>
+                                  <Truck className="w-3 h-3" /> Live Track
+                                </>
+                              )}
+                            </button>
+                          )}
                           <Link
                             to={`/account/orders/${order._id}`}
                             className="inline-flex items-center gap-0.5 text-xs font-mono font-semibold text-form-black hover:text-form-copper"
@@ -238,6 +290,42 @@ export const MyOrdersScreen = () => {
                     </div>
                   );
                 })}
+                {(trackingErrorMap[order._id] || liveTrackingMap[order._id]) && (
+                  <div className="px-4 sm:px-5 py-3 bg-form-cream/60 border-t border-form-border/50 text-xs font-mono">
+                    {trackingErrorMap[order._id] ? (
+                      <div className="flex items-center gap-1.5 text-rose-600">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{trackingErrorMap[order._id]}</span>
+                      </div>
+                    ) : (
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-form-black">
+                            Live Status: {liveTrackingMap[order._id].currentStatus || liveTrackingMap[order._id].shippingStatus}
+                          </span>
+                          {liveTrackingMap[order._id].awbCode && (
+                            <span className="text-form-copper font-bold">
+                              AWB: {liveTrackingMap[order._id].awbCode}
+                            </span>
+                          )}
+                        </div>
+                        {liveTrackingMap[order._id].etd && (
+                          <p className="text-[11px] text-form-muted">
+                            Estimated Delivery: {liveTrackingMap[order._id].etd}
+                          </p>
+                        )}
+                        {liveTrackingMap[order._id].activities?.[0] && (
+                          <p className="text-[11px] text-form-black/80">
+                            Latest: {liveTrackingMap[order._id].activities[0].status}
+                            {liveTrackingMap[order._id].activities[0].location
+                              ? ` (${liveTrackingMap[order._id].activities[0].location})`
+                              : ''}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

@@ -3,6 +3,7 @@ import { getRazorpayClient } from '../../config/razorpay.js';
 import { ENV, isWorkersRuntime } from '../../config/env.js';
 import { Order } from '../orders/order.model.js';
 import { sendOrderInvoiceEmail } from '../orders/order.service.js';
+import { shipOrderWorkflow } from '../shiprocket/shiprocket.service.js';
 import { ApiError } from '../../utils/ApiError.js';
 
 const createRazorpayOrderViaFetch = async (payload) => {
@@ -149,6 +150,9 @@ export const verifyRazorpayPaymentService = async ({
     timestamp: new Date(),
   });
   await order.save();
+
+  // Auto-create Shiprocket order -> assign AWB -> schedule pickup (never fails customer verification)
+  await shipOrderWorkflow(order, { throwOnError: false });
 
   // Send invoice & confirmation email only after payment is received
   sendOrderInvoiceEmail(order).catch((e) => console.error('Payment invoice email error:', e));

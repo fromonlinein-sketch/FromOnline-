@@ -165,6 +165,9 @@ export const trackOrder = asyncHandler(async (req, res) => {
       total: order.total,
       paymentMethod: order.paymentMethod,
       paymentStatus: order.paymentStatus,
+      awbCode: order.awbCode,
+      courierName: order.courierName,
+      shippingStatus: order.shippingStatus,
       tracking: order.tracking,
       shippingAddress: {
         name: order.shippingAddress.name,

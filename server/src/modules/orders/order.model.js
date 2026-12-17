@@ -51,6 +51,12 @@ const orderSchema = new mongoose.Schema(
       enum: ['pending_payment', 'placed', 'packed', 'shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned'],
       default: 'placed',
     },
+    shiprocketOrderId: { type: String, default: '' },
+    shipmentId: { type: String, default: '' },
+    awbCode: { type: String, default: '' },
+    courierName: { type: String, default: '' },
+    shippingStatus: { type: String, default: 'pending_shipment' },
+    shippingCharge: { type: Number, default: 0 },
     tracking: {
       carrier: { type: String, default: 'Delhivery / Bluedart' },
       trackingNumber: { type: String, default: '' },

@@ -18,6 +18,10 @@ import enquiryRoutes from './modules/enquiries/enquiry.routes.js';
 import uploadRoutes from './modules/uploads/upload.routes.js';
 import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import feedRoutes from './modules/feed/feed.routes.js';
+import shiprocketRoutes from './modules/shiprocket/shiprocket.routes.js';
+import { adminShipOrder } from './modules/shiprocket/shiprocket.controller.js';
+import { authenticate } from './middleware/auth.middleware.js';
+import { requireAdmin } from './middleware/role.middleware.js';
 
 const router = express.Router();
 
@@ -40,5 +44,7 @@ router.use('/enquiries', enquiryRoutes);
 router.use('/uploads', uploadRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/feed', feedRoutes);
+router.use('/shipping', shiprocketRoutes);
+router.post('/admin/orders/:id/ship', authenticate, requireAdmin, adminShipOrder);
 
 export default router;

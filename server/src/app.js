@@ -131,8 +131,9 @@ app.get('/sitemap.xml', async (req, res) => {
   }
 });
 
-// Mount modular API routes under /api/v1 (and / fallback if VITE_API_BASE_URL omits /api/v1)
+// Mount modular API routes under /api/v1, /api, and / fallback
 app.use('/api/v1', routes);
+app.use('/api', routes);
 app.use('/', routes);
 
 // 404 handler for unknown routes
