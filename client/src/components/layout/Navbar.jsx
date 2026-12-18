@@ -44,9 +44,9 @@ export const Navbar = () => {
           : 'bg-form-cream border-b border-form-border/40 py-4 sm:py-5'
       }`}
     >
-      <div className="w-full px-4 sm:px-8 lg:px-12 xl:px-16 flex items-center justify-between gap-6">
+      <div className="w-full px-3 sm:px-8 lg:px-12 xl:px-16 flex items-center justify-between gap-2 sm:gap-6">
         {/* Left: Mobile Hamburger & Desktop Navigation Links */}
-        <div className="flex-1 flex items-center gap-6 xl:gap-8">
+        <div className="flex-none lg:flex-1 flex items-center gap-4 lg:gap-6 xl:gap-8">
           <button
             onClick={openMobileMenu}
             className="lg:hidden p-1 text-form-black hover:text-form-copper transition-colors"
@@ -69,16 +69,16 @@ export const Navbar = () => {
         </div>
 
         {/* Center: Brand Logo */}
-        <div className="shrink-0 px-6 text-center">
+        <div className="shrink-0 px-2 sm:px-6 text-center">
           <Link to="/" className="inline-block group">
             {settings?.logo?.url ? (
               <img
                 src={settings.logo.url}
                 alt={settings.brandName || 'FROM'}
-                className="h-8 max-w-[140px] object-contain mx-auto"
+                className="h-7 sm:h-8 max-w-[120px] sm:max-w-[140px] object-contain mx-auto"
               />
             ) : (
-              <span className="font-display font-extrabold text-2xl sm:text-3xl tracking-ultra uppercase text-form-black transition-colors group-hover:text-form-copper">
+              <span className="font-display font-extrabold text-xl sm:text-3xl tracking-ultra uppercase text-form-black transition-colors group-hover:text-form-copper">
                 {settings?.brandName || 'FROM'}
               </span>
             )}
@@ -86,7 +86,7 @@ export const Navbar = () => {
         </div>
 
         {/* Right: Actions (Currency, Search, Account, Cart, Shop CTA) */}
-        <div className="flex-1 flex items-center justify-end gap-3 sm:gap-6">
+        <div className="flex-none lg:flex-1 flex items-center justify-end gap-1.5 sm:gap-6 pr-1 sm:pr-0">
           <button
             type="button"
             onClick={openShipTo}

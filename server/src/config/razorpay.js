@@ -53,3 +53,66 @@ export async function createRazorpayOrderViaApi({ amountInPaise, currency = 'INR
 
   return { razorpayOrder: data, keyId };
 }
+
+/**
+ * Creates a single-use fixed-amount Official Razorpay UPI QR Code
+ * via Razorpay QR Codes API.
+ */
+export async function createRazorpayQrCodeViaApi({ amountInPaise, order }) {
+  const { keyId, keySecret } = getLiveRazorpayCredentials();
+  const authHeader = `Basic ${btoa(`${keyId}:${keySecret}`)}`;
+
+  const closeBy = Math.floor(Date.now() / 1000) + 15 * 60; // 15 minutes expiry
+  const response = await fetch('https://api.razorpay.com/v1/payments/qr_codes', {
+    method: 'POST',
+    headers: {
+      Authorization: authHeader,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      type: 'upi_qr',
+      name: 'FROM',
+      usage: 'single_use',
+      fixed_amount: true,
+      payment_amount: amountInPaise,
+      description: `Order #${order.orderNumber}`,
+      close_by: closeBy,
+      notes: {
+        orderId: String(order._id),
+        orderNumber: order.orderNumber,
+        customerEmail: order.customerEmail,
+      },
+    }),
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    const errMsg = data?.error?.description || data?.error?.reason || 'Failed to create Razorpay QR code';
+    throw new ApiError(response.status >= 400 && response.status < 500 ? response.status : 502, errMsg);
+  }
+
+  return { qrCode: data, keyId };
+}
+
+/**
+ * Checks payments received for a Razorpay QR Code directly from Razorpay API.
+ */
+export async function fetchRazorpayQrPaymentsViaApi(qrId) {
+  const { keyId, keySecret } = getLiveRazorpayCredentials();
+  const authHeader = `Basic ${btoa(`${keyId}:${keySecret}`)}`;
+
+  const response = await fetch(`https://api.razorpay.com/v1/payments/qr_codes/${encodeURIComponent(qrId)}/payments`, {
+    method: 'GET',
+    headers: {
+      Authorization: authHeader,
+    },
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    const errMsg = data?.error?.description || 'Failed to fetch Razorpay QR payments';
+    throw new ApiError(response.status >= 400 && response.status < 500 ? response.status : 502, errMsg);
+  }
+
+  return data?.items || [];
+}

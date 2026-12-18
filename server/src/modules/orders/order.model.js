@@ -43,6 +43,7 @@ const orderSchema = new mongoose.Schema(
     },
     paymentDetails: {
       razorpayOrderId: { type: String, default: '' },
+      razorpayQrId: { type: String, default: '' },
       razorpayPaymentId: { type: String, default: '' },
       razorpaySignature: { type: String, default: '' },
     },

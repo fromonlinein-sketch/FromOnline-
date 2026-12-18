@@ -10,13 +10,16 @@ export const OrderSuccessScreen = () => {
   const { orderNumber } = useParams();
 
   useEffect(() => {
-    // Fire celebratory confetti!
-    confetti({
-      particleCount: 80,
-      spread: 70,
-      origin: { y: 0.6 },
-      colors: ['#c85a2b', '#d96b27', '#111113', '#c29b38'],
-    });
+    try {
+      confetti({
+        particleCount: 80,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ['#c85a2b', '#d96b27', '#111113', '#c29b38'],
+      });
+    } catch {
+      // ignore confetti errors
+    }
   }, []);
 
   return (

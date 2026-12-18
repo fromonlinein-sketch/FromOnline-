@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { ShieldCheck, Percent, CreditCard, Banknote, MapPin, LocateFixed, Trash2, AlertTriangle, RotateCcw } from 'lucide-react';
+import { ShieldCheck, Percent, CreditCard, Banknote, MapPin, LocateFixed, Trash2, AlertTriangle, RotateCcw, Minus, Plus } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 
 import { useCartStore } from '@/store/cart.store';
@@ -21,7 +21,7 @@ import { trackBeginCheckout, trackPurchase } from '@/utils/analytics';
 
 export const CheckoutScreen = () => {
   const navigate = useNavigate();
-  const { cart, getSubtotal, coupon, clearCart, closeCartDrawer, removeItem } = useCartStore();
+  const { cart, getSubtotal, coupon, clearCart, closeCartDrawer, removeItem, updateQuantity } = useCartStore();
   const { user, isAuthenticated, setAuthData } = useAuthStore();
   const { addToast } = useUIStore();
 
@@ -316,16 +316,21 @@ export const CheckoutScreen = () => {
         : {}),
       handler: async (response) => {
         try {
-          await paymentsApi.verifyPayment({
+          const verifyRes = await paymentsApi.verifyPayment({
             orderId: order._id,
             razorpayOrderId: response.razorpay_order_id,
             razorpayPaymentId: response.razorpay_payment_id,
             razorpaySignature: response.razorpay_signature,
           });
           setFailedPayment(null);
-          trackPurchase(order);
-          await clearCart();
-          navigate(`/order-success/${order.orderNumber}`);
+          try {
+            trackPurchase(order);
+          } catch {
+            // ignore analytics errors
+          }
+          const finalOrderNumber = verifyRes?.data?.orderNumber || order.orderNumber;
+          clearCart().catch(() => {});
+          navigate(`/order-success/${finalOrderNumber}`, { replace: true });
         } catch (err) {
           const msg = err.message || 'Payment verification failed';
           setFailedPayment({ order, errorMessage: msg });
@@ -654,8 +659,33 @@ export const CheckoutScreen = () => {
                         <div className="min-w-0">
                           <p className="font-display uppercase font-bold truncate text-form-black">{i.name}</p>
                           <p className="font-mono text-[10px] text-form-muted">
-                            {i.size} • {i.color} × {i.quantity}
+                            {i.size} • {i.color}
                           </p>
+                          <div className="inline-flex items-center border border-form-border mt-1 bg-form-bone/60">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                i.quantity > 1
+                                  ? updateQuantity(i.variantSku, i.quantity - 1)
+                                  : removeItem(i.variantSku)
+                              }
+                              aria-label={`Decrease quantity of ${i.name}`}
+                              className="p-1 text-form-black hover:bg-form-border/50 transition-colors"
+                            >
+                              <Minus className="w-3 h-3" />
+                            </button>
+                            <span className="px-2 font-mono text-[11px] font-semibold text-form-black">
+                              {i.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => updateQuantity(i.variantSku, i.quantity + 1)}
+                              aria-label={`Increase quantity of ${i.name}`}
+                              className="p-1 text-form-black hover:bg-form-border/50 transition-colors"
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
                         </div>
                       </div>
                       <div className="flex items-center gap-2.5 shrink-0">
