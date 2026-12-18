@@ -276,6 +276,8 @@ export const CheckoutScreen = () => {
     setFailedPayment(null);
     let didFail = false;
 
+    const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 768;
+
     const rzp = new window.Razorpay({
       key: liveKeyId,
       order_id: razorpayData.razorpayOrderId,
@@ -286,7 +288,32 @@ export const CheckoutScreen = () => {
         email: shippingData.email,
         contact: shippingData.phone,
       },
-      theme: { color: '#c85a2b' },
+      theme: {
+        color: '#c85a2b',
+        backdrop_color: 'rgba(12, 12, 14, 0.72)',
+      },
+      retry: {
+        enabled: true,
+        max_count: 3,
+      },
+      ...(isDesktop
+        ? {
+            config: {
+              display: {
+                blocks: {
+                  qr_first: {
+                    name: 'Scan & Pay via UPI QR',
+                    instruments: [{ method: 'upi', flows: ['qr'] }],
+                  },
+                },
+                sequence: ['block.qr_first'],
+                preferences: {
+                  show_default_blocks: true,
+                },
+              },
+            },
+          }
+        : {}),
       handler: async (response) => {
         try {
           await paymentsApi.verifyPayment({
@@ -557,8 +584,18 @@ export const CheckoutScreen = () => {
                         </span>
                       </div>
                       <p className="text-xs text-form-muted font-sans">
-                        Pay via Razorpay secure checkout. 5% prepaid discount is deducted automatically.
+                        Scan UPI QR on desktop or pay directly via UPI apps, Cards, Netbanking &amp; Wallets. 5% prepaid discount applied automatically.
                       </p>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {['UPI QR', 'GPay / PhonePe', 'Cards', 'Netbanking'].map((tag) => (
+                          <span
+                            key={tag}
+                            className="font-mono text-[9px] uppercase tracking-wider px-2 py-0.5 bg-form-bone border border-form-border text-form-black"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   </label>
 
