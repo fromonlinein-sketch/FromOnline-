@@ -52,8 +52,14 @@ export const SEO = ({
           (noIndex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large')
         }
       />
-      {GSC_VERIFICATION && <meta name="google-site-verification" content={GSC_VERIFICATION} />}
-      {BING_VERIFICATION && <meta name="msvalidate.01" content={BING_VERIFICATION} />}
+      {GSC_VERIFICATION &&
+        GSC_VERIFICATION !== 'wpd55QIB6Yb747qUWjpe7ElYCjsOWE12j9pdzgwb1yY' && (
+          <meta name="google-site-verification" content={GSC_VERIFICATION} />
+        )}
+      {BING_VERIFICATION &&
+        BING_VERIFICATION !== 'DEF1D41A4B8C4F9691A60DBB5156893A' && (
+          <meta name="msvalidate.01" content={BING_VERIFICATION} />
+        )}
 
       {/* Open Graph */}
       <meta property="og:site_name" content="FROM" />

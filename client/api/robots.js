@@ -1,13 +1,10 @@
 const SITE_URL = (
   process.env.SITE_URL ||
   process.env.VITE_SITE_URL ||
-  'https://form-ecommerce.vercel.app'
+  'https://www.fromonline.in'
 ).replace(/\/+$/, '');
 
-export default function handler(req, res) {
-  const robots = `User-agent: *
-Allow: /
-Disallow: /admin
+const DISALLOW_PATHS = `Disallow: /admin
 Disallow: /admin-login
 Disallow: /cart
 Disallow: /checkout
@@ -19,9 +16,45 @@ Disallow: /reset-password
 Disallow: /order-success
 Disallow: /track-order
 Disallow: /search
-Disallow: /api/
+Disallow: /api/`;
+
+export default function handler(req, res) {
+  const aiBots = [
+    'OAI-SearchBot',
+    'ChatGPT-User',
+    'GPTBot',
+    'ClaudeBot',
+    'Claude-Web',
+    'anthropic-ai',
+    'PerplexityBot',
+    'Perplexity-User',
+    'Google-Extended',
+    'Googlebot',
+    'Bingbot',
+    'Applebot',
+    'Applebot-Extended',
+  ];
+
+  const botBlocks = aiBots
+    .map(
+      (bot) => `User-agent: ${bot}
+Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
+${DISALLOW_PATHS}`
+    )
+    .join('\n\n');
+
+  const robots = `User-agent: *
+Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
+${DISALLOW_PATHS}
+
+${botBlocks}
 
 Sitemap: ${SITE_URL}/sitemap.xml
+# AI Context: ${SITE_URL}/llms.txt
 `;
 
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');

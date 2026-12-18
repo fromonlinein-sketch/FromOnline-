@@ -1,18 +1,29 @@
-const SITE_URL = (process.env.VITE_SITE_URL || 'https://form-ecommerce.vercel.app').replace(/\/+$/, '');
+const SITE_URL = (
+  process.env.SITE_URL ||
+  process.env.VITE_SITE_URL ||
+  'https://www.fromonline.in'
+).replace(/\/+$/, '');
 const API_BASE = (
   process.env.BACKEND_API_URL ||
   process.env.VITE_API_BASE_URL ||
-  'https://form-ecommerce-iec1.vercel.app/api/v1'
+  'https://fromonline.fromonline-in.workers.dev/api/v1'
 ).replace(/\/+$/, '');
 
 const safeFetch = async (url) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
   try {
-    const r = await fetch(url, { headers: { Accept: 'application/json' } });
+    const r = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
     if (!r.ok) return [];
     const j = await r.json();
     return Array.isArray(j?.data) ? j.data : [];
   } catch {
     return [];
+  } finally {
+    clearTimeout(timer);
   }
 };
 

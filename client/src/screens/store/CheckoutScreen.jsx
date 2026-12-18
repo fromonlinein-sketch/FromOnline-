@@ -14,6 +14,7 @@ import { authApi } from '@/api/auth.api';
 import { Section } from '@/components/layout/Section';
 import { OrderSummary } from '@/components/cart/OrderSummary';
 import { OnlinePaymentModal } from '@/components/cart/OnlinePaymentModal';
+import { PincodeChecker } from '@/components/shipping/PincodeChecker';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { SEO } from '@/components/common/SEO';
@@ -495,6 +496,12 @@ export const CheckoutScreen = () => {
                     required
                   />
                 </div>
+
+                <PincodeChecker
+                  compact
+                  initialPincode={shippingData.pincode}
+                  cod={paymentMethod === 'COD'}
+                />
               </div>
 
               {/* Payment Method Selector */}

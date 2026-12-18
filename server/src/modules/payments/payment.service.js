@@ -3,7 +3,11 @@ import razorpay from '../../config/razorpay.js';
 import { ENV } from '../../config/env.js';
 import { Order } from '../orders/order.model.js';
 import { sendOrderInvoiceEmail } from '../orders/order.service.js';
+<<<<<<< HEAD
 import { validateAndDecrementStock } from '../products/product.service.js';
+=======
+import { shipOrderWorkflow } from '../shiprocket/shiprocket.service.js';
+>>>>>>> 2a9ff27e24390b038884854996b7fc48eec0ae13
 import { ApiError } from '../../utils/ApiError.js';
 
 export const createRazorpayOrderService = async (orderId) => {
@@ -90,6 +94,9 @@ export const verifyRazorpayPaymentService = async ({
     timestamp: new Date(),
   });
   await order.save();
+
+  // Auto-create Shiprocket order -> assign AWB -> schedule pickup (never fails customer verification)
+  await shipOrderWorkflow(order, { throwOnError: false });
 
   // Send invoice & confirmation email only after payment is received
   sendOrderInvoiceEmail(order).catch((e) => console.error('Payment invoice email error:', e));

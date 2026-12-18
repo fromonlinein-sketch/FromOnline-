@@ -24,9 +24,43 @@ export const ENV = {
   RAZORPAY_KEY_SECRET: clean(process.env.RAZORPAY_KEY_SECRET, 'rzp_test_secret_placeholder'),
   RAZORPAY_WEBHOOK_SECRET: clean(process.env.RAZORPAY_WEBHOOK_SECRET, ''),
 
+<<<<<<< HEAD
   SMTP_HOST: clean(process.env.SMTP_HOST, ''),
   SMTP_PORT: clean(process.env.SMTP_PORT, 587),
   SMTP_USER: clean(process.env.SMTP_USER, ''),
   SMTP_PASS: clean(process.env.SMTP_PASS, ''),
   EMAIL_FROM: clean(process.env.EMAIL_FROM, '"FROM Official" <noreply@from.clothing>'),
+=======
+  get SMTP_HOST() {
+    return clean(process.env.SMTP_HOST, '');
+  },
+  get SMTP_PORT() {
+    return clean(process.env.SMTP_PORT, 587);
+  },
+  get SMTP_USER() {
+    return clean(process.env.SMTP_USER, '');
+  },
+  get SMTP_PASS() {
+    return clean(process.env.SMTP_PASS, '');
+  },
+  get EMAIL_FROM() {
+    return clean(process.env.EMAIL_FROM, '"FROM Official" <noreply@from.clothing>');
+  },
+  get RESEND_API_KEY() {
+    return clean(process.env.RESEND_API_KEY, '');
+  },
+
+  get SHIPROCKET_EMAIL() {
+    return clean(process.env.SHIPROCKET_EMAIL, '');
+  },
+  get SHIPROCKET_PASSWORD() {
+    return clean(process.env.SHIPROCKET_PASSWORD, '');
+  },
+  get PICKUP_LOCATION() {
+    return clean(process.env.PICKUP_LOCATION, 'Primary');
+  },
+  get PICKUP_POSTCODE() {
+    return clean(process.env.PICKUP_POSTCODE, '');
+  },
+>>>>>>> 2a9ff27e24390b038884854996b7fc48eec0ae13
 };
