@@ -8,12 +8,6 @@ export const HeroSlider = ({ banners = [], isLoading = false }) => {
 
   const heroSlides = banners.filter((b) => b.placement === 'hero');
 
-  if (isLoading && heroSlides.length === 0) {
-    return (
-      <div className="relative w-full h-[56vh] sm:h-[65vh] md:h-[72vh] min-h-[420px] max-h-[680px] bg-form-black animate-pulse" />
-    );
-  }
-
   const slides =
     heroSlides.length > 0
       ? heroSlides
@@ -35,12 +29,19 @@ export const HeroSlider = ({ banners = [], isLoading = false }) => {
         ];
 
   useEffect(() => {
+    if (isLoading && heroSlides.length === 0) return;
     if (slides.length <= 1) return;
     const interval = setInterval(() => {
       setCurrentIndex((prev) => (prev + 1) % slides.length);
     }, 6500);
     return () => clearInterval(interval);
-  }, [slides.length]);
+  }, [isLoading, heroSlides.length, slides.length]);
+
+  if (isLoading && heroSlides.length === 0) {
+    return (
+      <div className="relative w-full h-[56vh] sm:h-[65vh] md:h-[72vh] min-h-[420px] max-h-[680px] bg-form-black animate-pulse" />
+    );
+  }
 
   const currentSlide = slides[currentIndex];
 
