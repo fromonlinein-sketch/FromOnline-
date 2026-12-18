@@ -368,7 +368,6 @@ export const deleteOrderAdmin = asyncHandler(async (req, res) => {
   await Order.findByIdAndDelete(order._id);
   res.json({ success: true, message: `Order #${order.orderNumber} deleted` });
 });
-<<<<<<< HEAD
 
 // Public/Customer: Get minimal order payment status (no sensitive data)
 export const getOrderStatus = asyncHandler(async (req, res) => {
@@ -405,5 +404,3 @@ export const getOrderStatus = asyncHandler(async (req, res) => {
     },
   });
 });
-=======
->>>>>>> f02a1cc3f4dbfbe5004f5b752fcb04d7671a6362
