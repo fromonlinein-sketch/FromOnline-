@@ -99,7 +99,9 @@ export const OnlinePaymentModal = ({
     `Order ${order.orderNumber}`
   )}`;
   const upiUri = `upi://pay?${upiParams}`;
-  const qrUrl = '/images/razorpay-qr.jpg';
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(
+    upiUri
+  )}`;
 
   const handlePaySubmit = (e) => {
     e.preventDefault();
@@ -251,8 +253,8 @@ export const OnlinePaymentModal = ({
                       />
                       <img
                         src={qrUrl}
-                        alt="Razorpay UPI Payment QR Code — FROM"
-                        className="w-52 h-64 object-contain rounded-lg"
+                        alt="UPI Payment QR Code"
+                        className="w-44 h-44 object-contain"
                       />
                     </div>
 

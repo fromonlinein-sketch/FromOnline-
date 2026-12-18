@@ -1,0 +1,32 @@
+
+ ⛅️ wrangler 4.86.0
+───────────────────
+Using secrets defined in .env
+Your Worker has access to the following bindings:
+Binding                                                                Resource                  Mode
+env.BACKEND_SERVER (BackendServer)                                     Durable Object            local
+env.NODE_ENV ("(hidden)")                                              Environment Variable      local
+env.CLIENT_URL ("(hidden)")                                            Environment Variable      local
+env.SITE_URL ("https://form-ecommerce.vercel.app")                     Environment Variable      local
+env.JWT_EXPIRES_IN ("(hidden)")                                        Environment Variable      local
+env.ADMIN_NAME ("(hidden)")                                            Environment Variable      local
+env.ADMIN_EMAIL ("(hidden)")                                           Environment Variable      local
+env.EMAIL_FROM ("(hidden)")                                            Environment Variable      local
+env.PICKUP_LOCATION ("Primary")                                        Environment Variable      local
+env.PORT ("(hidden)")                                                  Environment Variable      local
+env.MONGODB_URI ("(hidden)")                                           Environment Variable      local
+env.JWT_SECRET ("(hidden)")                                            Environment Variable      local
+env.ADMIN_PASSWORD ("(hidden)")                                        Environment Variable      local
+env.CLOUDINARY_CLOUD_NAME ("(hidden)")                                 Environment Variable      local
+env.CLOUDINARY_API_KEY ("(hidden)")                                    Environment Variable      local
+env.CLOUDINARY_API_SECRET ("(hidden)")                                 Environment Variable      local
+env.RAZORPAY_KEY_ID ("(hidden)")                                       Environment Variable      local
+env.RAZORPAY_KEY_SECRET ("(hidden)")                                   Environment Variable      local
+env.RAZORPAY_WEBHOOK_SECRET ("(hidden)")                               Environment Variable      local
+env.SMTP_HOST ("(hidden)")                                             Environment Variable      local
+env.SMTP_PORT ("(hidden)")                                             Environment Variable      local
+env.SMTP_USER ("(hidden)")                                             Environment Variable      local
+env.SMTP_PASS ("(hidden)")                                             Environment Variable      local
+
+⎔ Starting local server...
+[wrangler:info] Ready on http://127.0.0.1:8787
