@@ -16,7 +16,7 @@ export const ProductCard = ({ product, initialColorIndex = 0 }) => {
     setSelectedColorIndex(initialColorIndex);
   }, [initialColorIndex]);
   const [isHovered, setIsHovered] = useState(false);
-  const { addItem, closeCartDrawer } = useCartStore();
+  const { cart, addItem, closeCartDrawer } = useCartStore();
   const { addToast } = useUIStore();
 
   const colors = product.colors || [];
@@ -32,14 +32,29 @@ export const ProductCard = ({ product, initialColorIndex = 0 }) => {
 
   const isSoldOut = product.totalStock <= 0;
 
+  const pickTargetVariant = () => {
+    const existingCartItem = cart?.items?.find(
+      (item) =>
+        String(item.product?._id || item.product) === String(product._id) &&
+        (!currentColor?.name || item.color?.toLowerCase() === currentColor.name.toLowerCase())
+    );
+    if (existingCartItem) {
+      const matched = product.variants?.find(
+        (v) => v.variantSku === existingCartItem.variantSku && v.stock > 0
+      );
+      if (matched) return matched;
+    }
+    return (
+      product.variants?.find((v) => v.color === currentColor?.name && v.stock > 0) ||
+      product.variants?.[0]
+    );
+  };
+
   const handleQuickAdd = async (e) => {
     e.preventDefault();
     e.stopPropagation();
 
-    // Pick first available size
-    const availableVariant = product.variants?.find(
-      (v) => v.color === currentColor?.name && v.stock > 0
-    ) || product.variants?.[0];
+    const availableVariant = pickTargetVariant();
 
     if (!availableVariant || availableVariant.stock <= 0) {
       addToast({ type: 'error', message: 'Item is sold out in this color' });
@@ -65,9 +80,7 @@ export const ProductCard = ({ product, initialColorIndex = 0 }) => {
     e.preventDefault();
     e.stopPropagation();
 
-    const availableVariant = product.variants?.find(
-      (v) => v.color === currentColor?.name && v.stock > 0
-    ) || product.variants?.[0];
+    const availableVariant = pickTargetVariant();
 
     if (!availableVariant || availableVariant.stock <= 0) {
       addToast({ type: 'error', message: 'Item is sold out in this color' });

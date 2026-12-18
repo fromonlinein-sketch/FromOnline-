@@ -693,17 +693,17 @@ export const CheckoutScreen = () => {
                           <p className="font-mono text-[10px] text-form-muted">
                             {i.size} • {i.color}
                           </p>
-                          <div className="inline-flex items-center border border-form-border mt-1 bg-form-bone/60">
+                          <div className="inline-flex items-center gap-0.5 rounded-full border border-form-border/80 bg-form-bone/80 p-0.5 mt-1.5 shadow-xs">
                             <button
                               type="button"
                               disabled={updatingSku === i.variantSku}
                               onClick={() => handleQuantityChange(i, i.quantity - 1)}
                               aria-label={`Decrease quantity of ${i.name}`}
-                              className="p-1 text-form-black hover:bg-form-border/50 disabled:opacity-40 transition-colors"
+                              className="w-6 h-6 rounded-full flex items-center justify-center text-form-black hover:bg-white hover:shadow-xs active:scale-90 disabled:opacity-40 transition-all duration-150"
                             >
                               <Minus className="w-3 h-3" />
                             </button>
-                            <span className="px-2 font-mono text-[11px] font-semibold text-form-black">
+                            <span className="min-w-[24px] text-center font-mono text-[11px] font-bold tabular-nums text-form-black select-none">
                               {i.quantity}
                             </span>
                             <button
@@ -711,7 +711,7 @@ export const CheckoutScreen = () => {
                               disabled={updatingSku === i.variantSku}
                               onClick={() => handleQuantityChange(i, i.quantity + 1)}
                               aria-label={`Increase quantity of ${i.name}`}
-                              className="p-1 text-form-black hover:bg-form-border/50 disabled:opacity-40 transition-colors"
+                              className="w-6 h-6 rounded-full flex items-center justify-center text-form-black hover:bg-white hover:shadow-xs active:scale-90 disabled:opacity-40 transition-all duration-150"
                             >
                               <Plus className="w-3 h-3" />
                             </button>

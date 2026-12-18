@@ -44,11 +44,23 @@ export const useCartStore = create((set, get) => ({
   },
 
   updateQuantity: async (variantSku, quantity) => {
+    const previousCart = get().cart;
+    if (previousCart?.items) {
+      const optimisticItems = previousCart.items
+        .map((item) =>
+          item.variantSku === variantSku ? { ...item, quantity } : item
+        )
+        .filter((item) => item.quantity > 0);
+      set({ cart: { ...previousCart, items: optimisticItems } });
+    }
+
     try {
       const res = await cartApi.updateQuantity(variantSku, quantity);
       if (res?.data) set({ cart: res.data });
       return { success: true };
     } catch (err) {
+      // Roll back to previous state if server rejects (e.g. stock limit)
+      if (previousCart) set({ cart: previousCart });
       return { success: false, error: err.message };
     }
   },
