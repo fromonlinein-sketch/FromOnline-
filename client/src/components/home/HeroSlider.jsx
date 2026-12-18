@@ -3,34 +3,36 @@ import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 
-export const HeroSlider = ({ banners = [] }) => {
+export const HeroSlider = ({ banners = [], isLoading = false }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const heroSlides = banners.filter((b) => b.placement === 'hero');
+
+  if (isLoading && heroSlides.length === 0) {
+    return (
+      <div className="relative w-full h-[56vh] sm:h-[65vh] md:h-[72vh] min-h-[420px] max-h-[680px] bg-form-black animate-pulse" />
+    );
+  }
 
   const slides =
     heroSlides.length > 0
       ? heroSlides
       : [
-        {
-          title: "ALL-SEASON EDIT '26",
-          tag: "FROM MEN'S DROP 01",
-          ctaText: 'SHOP NOW',
-          ctaLink: '/collection/summer-shift-26',
-          desktopImage: {
-            url: 'https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?auto=format&fit=crop&w=1920&q=85',
+          {
+            title: "ALL-SEASON EDIT '26",
+            tag: "FROM MEN'S DROP 01",
+            ctaText: 'SHOP NOW',
+            ctaLink: '/category/all-products',
+            desktopImage: { url: '/images/hero-banner-1.jpg' },
           },
-        },
-        {
-          title: 'EVERYDAY MENSWEAR',
-          tag: 'BREATHABLE 240-280 GSM',
-          ctaText: 'SHOP NOW',
-          ctaLink: '/category/all-products',
-          desktopImage: {
-            url: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?auto=format&fit=crop&w=1920&q=85',
+          {
+            title: 'EVERYDAY MENSWEAR',
+            tag: 'BREATHABLE 240-280 GSM',
+            ctaText: 'SHOP NOW',
+            ctaLink: '/category/all-products',
+            desktopImage: { url: '/images/hero-banner-2.jpg' },
           },
-        },
-      ];
+        ];
 
   useEffect(() => {
     if (slides.length <= 1) return;

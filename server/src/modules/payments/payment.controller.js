@@ -3,12 +3,26 @@ import {
   verifyRazorpayPaymentService,
   markRazorpayPaymentFailedService,
   handleRazorpayWebhookService,
+  createRazorpayQrService,
+  checkRazorpayQrStatusService,
 } from './payment.service.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 
 export const createRazorpayOrder = asyncHandler(async (req, res) => {
   const { orderId } = req.body;
   const data = await createRazorpayOrderService(orderId);
+  res.json({ success: true, data });
+});
+
+export const createRazorpayQr = asyncHandler(async (req, res) => {
+  const { orderId } = req.body;
+  const data = await createRazorpayQrService(orderId);
+  res.json({ success: true, data });
+});
+
+export const checkRazorpayQrStatus = asyncHandler(async (req, res) => {
+  const { orderId } = req.params;
+  const data = await checkRazorpayQrStatusService(orderId);
   res.json({ success: true, data });
 });
 

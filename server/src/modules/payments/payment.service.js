@@ -1,4 +1,9 @@
-import { createRazorpayOrderViaApi, getLiveRazorpayCredentials } from '../../config/razorpay.js';
+import {
+  createRazorpayOrderViaApi,
+  createRazorpayQrCodeViaApi,
+  fetchRazorpayQrPaymentsViaApi,
+  getLiveRazorpayCredentials,
+} from '../../config/razorpay.js';
 import { ENV } from '../../config/env.js';
 import { Order } from '../orders/order.model.js';
 import { validateAndDecrementStock } from '../products/product.service.js';
@@ -195,14 +200,20 @@ export const handleRazorpayWebhookService = async ({ rawBody, signature }) => {
   const eventName = event?.event;
   const paymentEntity = event?.payload?.payment?.entity;
   const orderEntity = event?.payload?.order?.entity;
+  const qrEntity = event?.payload?.qr_code?.entity;
 
   const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id;
+  const razorpayQrId = qrEntity?.id || '';
   const razorpayPaymentId = paymentEntity?.id || '';
-  const notesOrderId = paymentEntity?.notes?.orderId || orderEntity?.notes?.orderId;
+  const notesOrderId =
+    paymentEntity?.notes?.orderId || orderEntity?.notes?.orderId || qrEntity?.notes?.orderId;
 
   let order = null;
   if (razorpayOrderId) {
     order = await Order.findOne({ 'paymentDetails.razorpayOrderId': razorpayOrderId });
+  }
+  if (!order && razorpayQrId) {
+    order = await Order.findOne({ 'paymentDetails.razorpayQrId': razorpayQrId });
   }
   if (!order && notesOrderId) {
     order = await Order.findById(notesOrderId);
@@ -211,7 +222,7 @@ export const handleRazorpayWebhookService = async ({ rawBody, signature }) => {
     return { received: true, matched: false };
   }
 
-  if (eventName === 'payment.captured' || eventName === 'order.paid') {
+  if (eventName === 'payment.captured' || eventName === 'order.paid' || eventName === 'qr_code.credited') {
     if (order.paymentStatus !== 'PAID') {
       await markOrderAsPaid({
         order,
@@ -239,4 +250,66 @@ export const handleRazorpayWebhookService = async ({ rawBody, signature }) => {
   }
 
   return { received: true, matched: true, ignoredEvent: eventName };
+};
+
+export const createRazorpayQrService = async (orderId) => {
+  const order = await Order.findById(orderId);
+  if (!order) throw new ApiError(404, 'Order not found');
+  if (order.paymentMethod !== 'RAZORPAY') {
+    throw new ApiError(400, 'Order is not configured for online Razorpay payment');
+  }
+  if (order.paymentStatus === 'PAID') {
+    throw new ApiError(400, 'Order is already paid');
+  }
+
+  const amountInPaise = Math.round(Number(order.total || 0) * 100);
+  if (!Number.isFinite(amountInPaise) || amountInPaise <= 0) {
+    throw new ApiError(400, 'Invalid order amount for Razorpay QR');
+  }
+
+  const { qrCode } = await createRazorpayQrCodeViaApi({ amountInPaise, order });
+
+  order.paymentDetails.razorpayQrId = qrCode.id;
+  if (order.paymentStatus === 'FAILED') {
+    order.paymentStatus = 'PENDING';
+  }
+  await order.save();
+
+  return {
+    qrId: qrCode.id,
+    imageUrl: qrCode.image_url,
+    amount: amountInPaise,
+    closeBy: qrCode.close_by,
+  };
+};
+
+export const checkRazorpayQrStatusService = async (orderId) => {
+  const order = await Order.findById(orderId);
+  if (!order) throw new ApiError(404, 'Order not found');
+
+  if (order.paymentStatus === 'PAID') {
+    return { paid: true, order };
+  }
+
+  const qrId = order.paymentDetails?.razorpayQrId;
+  if (!qrId) {
+    return { paid: false, paymentStatus: order.paymentStatus };
+  }
+
+  const payments = await fetchRazorpayQrPaymentsViaApi(qrId);
+  const successfulPayment = payments.find(
+    (p) => p.status === 'captured' || p.status === 'authorized'
+  );
+
+  if (successfulPayment) {
+    const updatedOrder = await markOrderAsPaid({
+      order,
+      razorpayOrderId: successfulPayment.order_id || order.paymentDetails?.razorpayOrderId,
+      razorpayPaymentId: successfulPayment.id,
+      razorpaySignature: 'qr_api_verified',
+    });
+    return { paid: true, order: updatedOrder };
+  }
+
+  return { paid: false, paymentStatus: order.paymentStatus };
 };
