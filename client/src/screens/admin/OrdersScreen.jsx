@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Eye, Truck, Loader2 } from 'lucide-react';
+import { Eye, Truck, Loader2, Trash2 } from 'lucide-react';
 import { ordersApi } from '@/api/orders.api';
 import { DataTable } from '@/components/admin/DataTable';
 import { formatPrice } from '@/utils/formatPrice';
@@ -14,6 +14,7 @@ export const OrdersScreen = () => {
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState('');
   const [shippingOrderId, setShippingOrderId] = useState(null);
+  const [deletingOrderId, setDeletingOrderId] = useState(null);
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['admin-orders', page, search, statusFilter],
@@ -33,6 +34,21 @@ export const OrdersScreen = () => {
       addToast({ type: 'error', message: err.message || 'Shiprocket dispatch failed' });
     } finally {
       setShippingOrderId(null);
+    }
+  };
+
+  const handleDeleteOrder = async (row) => {
+    const ok = window.confirm(`Delete order #${row.orderNumber}? This cannot be undone.`);
+    if (!ok) return;
+    try {
+      setDeletingOrderId(row._id);
+      const res = await ordersApi.deleteOrderAdmin(row._id);
+      addToast({ type: 'success', message: res?.message || `Order #${row.orderNumber} deleted` });
+      refetch();
+    } catch (err) {
+      addToast({ type: 'error', message: err.message || 'Failed to delete order' });
+    } finally {
+      setDeletingOrderId(null);
     }
   };
 
@@ -124,6 +140,20 @@ export const OrdersScreen = () => {
             >
               <Eye className="w-3 h-3" /> Details
             </Link>
+            <button
+              type="button"
+              onClick={() => handleDeleteOrder(row)}
+              disabled={deletingOrderId === row._id}
+              title={`Delete #${row.orderNumber}`}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-rose-500/15 text-rose-400 hover:bg-rose-600 hover:text-white font-mono text-[11px] font-bold transition-colors disabled:opacity-50"
+            >
+              {deletingOrderId === row._id ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <Trash2 className="w-3 h-3" />
+              )}
+              Delete
+            </button>
           </div>
         );
       },

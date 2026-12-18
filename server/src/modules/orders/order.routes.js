@@ -10,6 +10,7 @@ import {
   abandonPendingOrder,
   getAllOrdersAdmin,
   updateOrderStatus,
+  deleteOrderAdmin,
 } from './order.controller.js';
 import { trackOrderShipment, adminShipOrder } from '../shiprocket/shiprocket.controller.js';
 import { optionalAuth, authenticate } from '../../middleware/auth.middleware.js';
@@ -32,5 +33,6 @@ router.delete('/:id/abandon', optionalAuth, abandonPendingOrder);
 router.get('/admin/all', authenticate, requireAdmin, getAllOrdersAdmin);
 router.patch('/admin/:id/status', authenticate, requireAdmin, updateOrderStatus);
 router.post('/admin/:id/ship', authenticate, requireAdmin, adminShipOrder);
+router.delete('/admin/:id', authenticate, requireAdmin, deleteOrderAdmin);
 
 export default router;
