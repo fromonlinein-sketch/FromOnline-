@@ -4,13 +4,13 @@ import path from 'path';
 const SITE_URL = (
   process.env.SITE_URL ||
   process.env.VITE_SITE_URL ||
-  'https://www.fromonline.in'
+  'https://form-ecommerce.vercel.app'
 ).replace(/\/+$/, '');
 const PRIMARY_HOST = new URL(SITE_URL).host;
 const API_BASE = (
   process.env.BACKEND_API_URL ||
   process.env.VITE_API_BASE_URL ||
-  'https://fromonline.fromonline-in.workers.dev/api/v1'
+  'https://form-ecommerce-iec1.vercel.app/api/v1'
 ).replace(/\/+$/, '');
 const GSC_VERIFICATION = process.env.VITE_GSC_VERIFICATION || '';
 const BING_VERIFICATION = process.env.VITE_BING_VERIFICATION || '';
@@ -43,20 +43,13 @@ const getBaseHtml = async (req) => {
   return r.text();
 };
 
-const fetchJson = async (url, timeoutMs = 4500) => {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+const fetchJson = async (url) => {
   try {
-    const res = await fetch(url, {
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    });
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
     if (!res.ok) return { ok: false, status: res.status, json: null };
     return { ok: true, status: res.status, json: await res.json() };
   } catch {
     return { ok: false, status: 500, json: null };
-  } finally {
-    clearTimeout(timer);
   }
 };
 
@@ -68,8 +61,7 @@ const injectSeoIntoHtml = (
     <title>${escapeHtml(title)}</title>
     <meta name="description" content="${escapeHtml(description)}" />
     <link rel="canonical" href="${escapeHtml(canonical)}" />
-    <link rel="alternate" type="text/plain" title="LLMs.txt" href="${escapeHtml(SITE_URL)}/llms.txt" />
-    <meta name="robots" content="${noIndex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1'}" />
+    <meta name="robots" content="${noIndex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large'}" />
     ${GSC_VERIFICATION ? `<meta name="google-site-verification" content="${escapeHtml(GSC_VERIFICATION)}" />` : ''}
     ${BING_VERIFICATION ? `<meta name="msvalidate.01" content="${escapeHtml(BING_VERIFICATION)}" />` : ''}
     <meta property="og:site_name" content="FROM" />
@@ -342,63 +334,35 @@ export default async function handler(req, res) {
     }
 
     // 4. Homepage: /
-    const [settingsRes, prodRes, catRes, faqRes] = await Promise.all([
+    const [settingsRes, prodRes, catRes] = await Promise.all([
       fetchJson(`${API_BASE}/site-settings`),
       fetchJson(`${API_BASE}/products?limit=8&sort=newest`),
       fetchJson(`${API_BASE}/categories`),
-      fetchJson(`${API_BASE}/faqs`),
     ]);
     const settings = settingsRes.json?.data;
     const products = prodRes.json?.data || [];
     const categories = catRes.json?.data || [];
-    const faqs = faqRes.json?.data || [];
     const socialLinks = Object.values(settings?.socialLinks || {}).filter(Boolean);
 
-    const homeTitle = settings?.seo?.title || 'FROM (FromOnline) – Breathable Everyday Menswear';
+    const homeTitle = settings?.seo?.title || 'FROM – Breathable Everyday Menswear';
     const homeDesc =
       settings?.seo?.description ||
-      'Shop breathable 240-280 GSM pure combed cotton trousers, hoodies, and everyday streetwear at FROM (FromOnline). Express shipping across India, COD, 5% prepaid discount, and 7-day easy returns.';
+      'Shop breathable pure combed cotton trousers, hoodies, and everyday menswear at FROM. Free express shipping across India and 7-day easy returns.';
 
     const bodyHtml = `
       <main>
-        <h1>FROM (FromOnline) — Breathable Men's Streetwear in India</h1>
+        <h1>FROM — Breathable Men's Streetwear</h1>
         <p>${escapeHtml(homeDesc)}</p>
-        <section>
-          <h2>About FromOnline (FORM)</h2>
-          <p>FROM (FromOnline) crafts elevated, breathable 240-280 GSM pure combed cotton menswear designed for Indian weather, with express nationwide delivery, Cash on Delivery, 5% instant prepaid discount via Razorpay, and 7-day returns.</p>
-        </section>
         <section>
           <h2>Categories</h2>
           <ul>${categories.map((c) => `<li><a href="/category/${escapeHtml(c.slug)}">${escapeHtml(c.name)}</a></li>`).join('')}</ul>
         </section>
         <section>
           <h2>New Arrivals</h2>
-          <ul>${products.map((p) => `<li><a href="/product/${escapeHtml(p.slug)}">${escapeHtml(p.name)} — ₹${Number(p.price) || 0} INR</a></li>`).join('')}</ul>
+          <ul>${products.map((p) => `<li><a href="/product/${escapeHtml(p.slug)}">${escapeHtml(p.name)} — ₹${Number(p.price) || 0}</a></li>`).join('')}</ul>
         </section>
-        ${
-          faqs.length > 0
-            ? `<section><h2>Frequently Asked Questions</h2><dl>${faqs
-                .map((f) => `<dt>${escapeHtml(f.question)}</dt><dd>${escapeHtml(f.answer)}</dd>`)
-                .join('')}</dl></section>`
-            : ''
-        }
       </main>
     `;
-
-    const faqSchema =
-      faqs.length > 0
-        ? {
-            '@context': 'https://schema.org',
-            '@type': 'FAQPage',
-            mainEntity: faqs
-              .filter((f) => f?.question && f?.answer)
-              .map((f) => ({
-                '@type': 'Question',
-                name: f.question,
-                acceptedAnswer: { '@type': 'Answer', text: f.answer },
-              })),
-          }
-        : null;
 
     const html = injectSeoIntoHtml(baseHtml, {
       title: homeTitle.slice(0, 60),
@@ -408,20 +372,15 @@ export default async function handler(req, res) {
       schemas: [
         {
           '@context': 'https://schema.org',
-          '@type': 'OnlineStore',
-          name: 'FROM (FromOnline)',
-          alternateName: ['FROM', 'FromOnline'],
-          description: homeDesc,
+          '@type': 'Organization',
+          name: 'FROM',
           url: SITE_URL,
-          areaServed: 'IN',
-          currenciesAccepted: 'INR',
-          paymentAccepted: 'UPI, Credit Card, Debit Card, Netbanking, Cash on Delivery',
           ...(socialLinks.length > 0 ? { sameAs: socialLinks } : {}),
         },
         {
           '@context': 'https://schema.org',
           '@type': 'WebSite',
-          name: 'FROM (FromOnline)',
+          name: 'FROM',
           url: SITE_URL,
           potentialAction: {
             '@type': 'SearchAction',
@@ -429,7 +388,6 @@ export default async function handler(req, res) {
             'query-input': 'required name=search_term_string',
           },
         },
-        ...(faqSchema ? [faqSchema] : []),
       ],
       bodyHtml,
     });

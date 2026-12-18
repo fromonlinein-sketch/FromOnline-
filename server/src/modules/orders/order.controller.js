@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { Order } from './order.model.js';
 import { User } from '../users/user.model.js';
 import { createNewOrder, cancelOrderService, returnOrderService, sendOrderInvoiceEmail } from './order.service.js';
+import { restoreStock } from '../products/product.service.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { sendEmail } from '../../utils/sendEmail.js';
@@ -108,15 +109,35 @@ export const placeOrder = asyncHandler(async (req, res) => {
   });
 });
 
-// Customer: Get my orders
+// Customer: Get my orders (excludes unpaid/failed online orders)
 export const getMyOrders = asyncHandler(async (req, res) => {
   const orders = await Order.find({
-    $or: [{ user: req.user._id }, { customerEmail: req.user.email.toLowerCase() }],
+    $and: [
+      { $or: [{ user: req.user._id }, { customerEmail: req.user.email.toLowerCase() }] },
+      { orderStatus: { $ne: 'pending_payment' } },
+      { $or: [{ paymentMethod: 'COD' }, { paymentStatus: { $nin: ['PENDING', 'FAILED'] } }] },
+    ],
   })
     .populate('items.product', 'slug colors')
     .sort({ createdAt: -1 });
 
   res.json({ success: true, data: orders });
+});
+
+// Public/Customer: Remove unpaid abandoned online order if payment modal is closed/cancelled
+export const abandonPendingOrder = asyncHandler(async (req, res) => {
+  const order = await Order.findById(req.params.id);
+  if (!order) {
+    return res.json({ success: true, message: 'Order already removed' });
+  }
+
+  if (order.paymentMethod !== 'RAZORPAY' || order.paymentStatus !== 'PENDING') {
+    throw new ApiError(400, 'Only unpaid pending online orders can be abandoned');
+  }
+
+  await Order.findByIdAndDelete(order._id);
+
+  res.json({ success: true, message: 'Unpaid order cancelled and removed' });
 });
 
 // Customer: Get order details by ID
@@ -165,9 +186,6 @@ export const trackOrder = asyncHandler(async (req, res) => {
       total: order.total,
       paymentMethod: order.paymentMethod,
       paymentStatus: order.paymentStatus,
-      awbCode: order.awbCode,
-      courierName: order.courierName,
-      shippingStatus: order.shippingStatus,
       tracking: order.tracking,
       shippingAddress: {
         name: order.shippingAddress.name,
@@ -218,7 +236,15 @@ export const getAllOrdersAdmin = asyncHandler(async (req, res) => {
   }
 
   if (status) query.orderStatus = status;
+  else query.orderStatus = { $ne: 'pending_payment' };
+
   if (paymentStatus) query.paymentStatus = paymentStatus;
+  else {
+    query.$and = [
+      ...(query.$and || []),
+      { $or: [{ paymentMethod: 'COD' }, { paymentStatus: { $nin: ['PENDING', 'FAILED'] } }] },
+    ];
+  }
 
   const skip = (Number(page) - 1) * Number(limit);
   const [orders, total] = await Promise.all([

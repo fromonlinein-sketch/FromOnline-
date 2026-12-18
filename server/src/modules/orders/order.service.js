@@ -5,7 +5,6 @@ import { validateAndDecrementStock, restoreStock } from '../products/product.ser
 import { getNextSequence } from '../../utils/counter.util.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { sendEmail } from '../../utils/sendEmail.js';
-import { shipOrderWorkflow } from '../shiprocket/shiprocket.service.js';
 
 export const sendOrderInvoiceEmail = async (order) => {
   if (!order?.customerEmail) return;
@@ -78,8 +77,11 @@ export const createNewOrder = async ({
     throw new ApiError(400, 'Order must contain at least one item');
   }
 
-  // 1. Atomically validate and decrement inventory
-  await validateAndDecrementStock(items);
+  // 1. Only decrement inventory immediately for COD; for Online (RAZORPAY), defer until payment is verified
+  const isOnlinePayment = paymentMethod === 'RAZORPAY';
+  if (!isOnlinePayment) {
+    await validateAndDecrementStock(items);
+  }
 
   try {
     // 2. Calculate subtotal
@@ -145,7 +147,6 @@ export const createNewOrder = async ({
       paymentMethod,
       paymentStatus: 'PENDING',
       orderStatus: initialStatus,
-      shippingStatus: isOnline ? 'pending_payment' : 'pending_shipment',
       tracking: {
         statusUpdates: [
           {
@@ -159,16 +160,17 @@ export const createNewOrder = async ({
       },
     });
 
-    // 7. For COD, auto-trigger Shiprocket & send invoice immediately; for Online, wait until payment is verified
+    // 7. For COD, send order confirmation & tax invoice immediately; for Online, wait until payment is verified
     if (!isOnline) {
-      await shipOrderWorkflow(order, { throwOnError: false });
       sendOrderInvoiceEmail(order).catch((e) => console.error('Order invoice email error:', e));
     }
 
     return order;
   } catch (err) {
-    // If order creation failed after decrementing inventory, restore stock!
-    await restoreStock(items);
+    // If COD order creation failed after decrementing inventory, restore stock!
+    if (!isOnlinePayment) {
+      await restoreStock(items);
+    }
     throw err;
   }
 };

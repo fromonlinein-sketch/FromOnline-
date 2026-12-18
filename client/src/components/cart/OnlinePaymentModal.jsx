@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, QrCode, CreditCard, Landmark, Smartphone, Lock, ExternalLink, Plus, Trash2 } from 'lucide-react';
+import { X, QrCode, CreditCard, Landmark, Smartphone, Lock, ExternalLink, Plus, Trash2, Copy, Check, ShieldCheck } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '../ui/Button';
 import { formatPrice } from '@/utils/formatPrice';
@@ -33,6 +33,7 @@ export const OnlinePaymentModal = ({
 }) => {
   const [tab, setTab] = useState('upi'); // 'upi' | 'card' | 'bank'
   const [upiId, setUpiId] = useState('');
+  const [copiedUpi, setCopiedUpi] = useState(false);
 
   // Saved Cards state (masked only — never store CVV)
   const [savedCards, setSavedCards] = useState(loadSavedCards);
@@ -102,13 +103,6 @@ export const OnlinePaymentModal = ({
     upiUri
   )}`;
 
-  const mobileApps = [
-    { name: 'Google Pay', href: `tez://upi/pay?${upiParams}`, color: 'bg-[#1a73e8] text-white' },
-    { name: 'PhonePe', href: `phonepe://pay?${upiParams}`, color: 'bg-[#5f259f] text-white' },
-    { name: 'Paytm', href: `paytmmp://pay?${upiParams}`, color: 'bg-[#00baf2] text-white' },
-    { name: 'Any UPI App', href: upiUri, color: 'bg-form-black text-white' },
-  ];
-
   const handlePaySubmit = (e) => {
     e.preventDefault();
 
@@ -152,39 +146,49 @@ export const OnlinePaymentModal = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-0 md:p-4">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/65 backdrop-blur-xs"
           />
 
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 12 }}
-            className="relative z-10 w-full max-w-md bg-white text-form-black border border-form-border shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+            initial={{ opacity: 0, y: '100%' }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: '100%' }}
+            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+            className="relative z-10 w-full md:max-w-md bg-white text-form-black border-t md:border border-form-border shadow-2xl overflow-hidden flex flex-col h-[75vh] md:h-auto md:max-h-[90vh] rounded-t-2xl md:rounded-xl"
           >
             {/* Header */}
-            <div className="bg-form-black text-white px-5 py-4 flex items-center justify-between">
-              <div>
-                <span className="font-mono text-[10px] uppercase tracking-widest text-form-copper block">
-                  FROM Secure Checkout
-                </span>
-                <p className="font-display font-bold text-sm uppercase tracking-wider">
-                  Order #{order.orderNumber} — {formatPrice(amount)}
-                </p>
+            <div className="bg-gradient-to-r from-[#111111] via-[#1a1816] to-[#111111] text-white px-5 pt-2.5 pb-4 md:py-4">
+              {/* Mobile Bottom-Sheet Drag Handle */}
+              <div className="w-10 h-1 bg-white/30 rounded-full mx-auto mb-3 md:hidden" />
+
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-1.5 mb-0.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-form-copper" />
+                    <span className="font-mono text-[10px] uppercase tracking-widest text-form-copper font-bold">
+                      FROM Secure Pay
+                    </span>
+                  </div>
+                  <p className="font-display font-bold text-sm uppercase tracking-wider">
+                    #{order.orderNumber} <span className="text-form-sand mx-1">•</span>{' '}
+                    <span className="text-white">{formatPrice(amount)}</span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="p-1.5 rounded-full bg-white/10 text-white/80 hover:text-white hover:bg-white/20 transition-colors"
+                  aria-label="Close payment"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="p-1 text-white/70 hover:text-white"
-                aria-label="Close payment"
-              >
-                <X className="w-5 h-5" />
-              </button>
             </div>
 
             {/* Method Tabs */}
@@ -217,55 +221,100 @@ export const OnlinePaymentModal = ({
             {/* Payment Body */}
             <form onSubmit={handlePaySubmit} className="flex-1 overflow-y-auto p-5 space-y-5">
               {tab === 'upi' && (
-                <div className="space-y-4">
-                  <div className="p-4 bg-form-bone/60 border border-form-border flex flex-col items-center text-center space-y-2">
-                    <span className="font-mono text-[10px] uppercase tracking-widest text-form-muted">
-                      Scan QR with any UPI App
-                    </span>
-                    <div className="p-2 bg-white border border-form-border">
+                <motion.div
+                  key="upi-panel"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.22 }}
+                  className="space-y-4"
+                >
+                  {/* DESKTOP / LAPTOP VIEW: Animated Premium QR-Only Card */}
+                  <div className="hidden md:flex flex-col items-center text-center p-6 rounded-2xl bg-gradient-to-b from-[#faf8f4] via-white to-[#f7f4ee] border border-form-border shadow-sm space-y-4">
+                    <div className="space-y-1">
+                      <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-mono text-[10px] uppercase tracking-wider font-bold">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+                        Scan &amp; Pay via Any UPI App
+                      </span>
+                      <p className="text-[11px] font-sans text-form-muted pt-1">
+                        Open GPay, PhonePe, Paytm or BHIM and scan the QR below
+                      </p>
+                    </div>
+
+                    {/* Animated Framed QR Scanner */}
+                    <div className="relative p-4 bg-white rounded-2xl border border-form-border shadow-md overflow-hidden">
+                      <div className="w-4 h-4 border-t-2 border-l-2 border-form-copper absolute top-1.5 left-1.5 rounded-tl" />
+                      <div className="w-4 h-4 border-t-2 border-r-2 border-form-copper absolute top-1.5 right-1.5 rounded-tr" />
+                      <div className="w-4 h-4 border-b-2 border-l-2 border-form-copper absolute bottom-1.5 left-1.5 rounded-bl" />
+                      <div className="w-4 h-4 border-b-2 border-r-2 border-form-copper absolute bottom-1.5 right-1.5 rounded-br" />
+                      <motion.div
+                        animate={{ y: [0, 168, 0] }}
+                        transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
+                        className="absolute inset-x-3 top-3 h-0.5 bg-gradient-to-r from-transparent via-form-copper to-transparent opacity-80 pointer-events-none"
+                      />
                       <img
                         src={qrUrl}
                         alt="UPI Payment QR Code"
-                        className="w-36 h-36 object-contain"
+                        className="w-44 h-44 object-contain"
                       />
                     </div>
-                    <p className="font-mono text-[11px] text-form-black">
-                      UPI ID: <strong>from.store@okaxis</strong>
-                    </p>
-                  </div>
 
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-1.5 text-[11px] font-mono uppercase text-form-black font-bold">
-                      <Smartphone className="w-3.5 h-3.5 text-form-copper" />
-                      <span>Pay via Mobile UPI App (Instant Redirect)</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      {mobileApps.map((app) => (
-                        <a
-                          key={app.name}
-                          href={app.href}
-                          className={`px-3 py-2.5 text-xs font-sans font-semibold flex items-center justify-between rounded-sm transition-opacity hover:opacity-90 ${app.color}`}
-                        >
-                          <span>{app.name}</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-                      ))}
+                    <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-form-bone border border-form-border/80">
+                      <span className="font-mono text-xs text-form-black">
+                        UPI ID: <strong>from.store@okaxis</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText('from.store@okaxis');
+                          setCopiedUpi(true);
+                          setTimeout(() => setCopiedUpi(false), 1800);
+                        }}
+                        className="p-1 text-form-muted hover:text-form-copper transition-colors"
+                        title="Copy UPI ID"
+                      >
+                        {copiedUpi ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
                     </div>
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-mono uppercase text-form-muted block">
-                      Or Enter UPI ID
-                    </label>
-                    <input
-                      type="text"
-                      value={upiId}
-                      onChange={(e) => setUpiId(e.target.value)}
-                      placeholder="username@okicici / @ybl"
-                      className="w-full px-3 py-2 border border-form-border text-xs font-mono focus:outline-none focus:border-form-black"
-                    />
+                  {/* MOBILE VIEW: Sleek Animated Single UPI Redirect CTA + Optional UPI ID */}
+                  <div className="md:hidden space-y-4">
+                    <div className="p-5 rounded-2xl bg-gradient-to-b from-[#faf8f4] to-white border border-form-border text-center space-y-4">
+                      <div className="space-y-1">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-mono text-[10px] uppercase font-bold">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+                          Instant UPI Redirect
+                        </span>
+                        <p className="font-display font-bold text-lg text-form-black pt-1">
+                          {formatPrice(amount)}
+                        </p>
+                      </div>
+
+                      <motion.a
+                        whileTap={{ scale: 0.97 }}
+                        href={upiUri}
+                        className="w-full py-3.5 px-4 rounded-xl bg-form-black hover:bg-form-copper text-white font-display uppercase tracking-widest text-xs font-bold flex items-center justify-center gap-2 shadow-lg transition-colors"
+                      >
+                        <Smartphone className="w-4 h-4 text-form-copper" />
+                        <span>Open UPI App to Pay</span>
+                        <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+                      </motion.a>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-[11px] font-mono uppercase text-form-muted block">
+                        Or Enter UPI ID
+                      </label>
+                      <input
+                        type="text"
+                        value={upiId}
+                        onChange={(e) => setUpiId(e.target.value)}
+                        placeholder="username@okicici / @ybl"
+                        className="w-full px-3 py-2.5 rounded-xl border border-form-border text-xs font-mono focus:outline-none focus:border-form-black"
+                      />
+                    </div>
                   </div>
-                </div>
+                </motion.div>
               )}
 
               {tab === 'card' && (

@@ -11,8 +11,6 @@ import {
   ChevronDown,
   MessageSquare,
   Copy,
-  Truck,
-  Loader2,
 } from 'lucide-react';
 import { ordersApi } from '@/api/orders.api';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
@@ -46,8 +44,6 @@ export const OrderDetailScreen = () => {
   const [showAllUpdates, setShowAllUpdates] = useState(false);
   const [deliveryOpen, setDeliveryOpen] = useState(true);
   const [priceOpen, setPriceOpen] = useState(true);
-  const [liveTrack, setLiveTrack] = useState(null);
-  const [isTrackingLive, setIsTrackingLive] = useState(false);
 
   // Flipkart-style Return Questionnaire state
   const [showReturnForm, setShowReturnForm] = useState(searchParams.get('action') === 'return');
@@ -111,18 +107,6 @@ export const OrderDetailScreen = () => {
       addToast({ type: 'error', message: err.message || 'Could not send invoice email' });
     } finally {
       setIsSendingInvoice(false);
-    }
-  };
-
-  const handleRefreshLiveTracking = async () => {
-    try {
-      setIsTrackingLive(true);
-      const res = await ordersApi.getLiveTracking(order._id);
-      setLiveTrack(res?.data || null);
-    } catch (err) {
-      addToast({ type: 'error', message: err.message || 'Unable to fetch live Shiprocket tracking' });
-    } finally {
-      setIsTrackingLive(false);
     }
   };
 
@@ -252,66 +236,15 @@ export const OrderDetailScreen = () => {
                 </div>
               </div>
 
-              {/* See All Updates & Live Shiprocket Tracking */}
-              <div className="flex flex-wrap items-center gap-4 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowAllUpdates(true)}
-                  className="inline-flex items-center gap-1 text-xs font-mono uppercase tracking-wider font-bold text-form-copper hover:underline"
-                >
-                  <span>See All Updates</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleRefreshLiveTracking}
-                  disabled={isTrackingLive}
-                  className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider font-bold text-form-black hover:text-form-copper disabled:opacity-50"
-                >
-                  {isTrackingLive ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Truck className="w-3.5 h-3.5" />
-                  )}
-                  <span>{isTrackingLive ? 'Syncing Courier...' : 'Live Shiprocket Track'}</span>
-                </button>
-              </div>
-
-              {(order.awbCode || order.courierName || order.shippingStatus) && (
-                <div className="p-3 bg-form-cream/60 border border-form-border/60 text-xs font-mono space-y-1">
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                    <span>
-                      <strong>Shipping Status:</strong>{' '}
-                      {String(order.shippingStatus || 'pending_shipment').replace(/_/g, ' ').toUpperCase()}
-                    </span>
-                    {(order.courierName || order.tracking?.carrier) && (
-                      <span>
-                        <strong>Courier:</strong> {order.courierName || order.tracking?.carrier}
-                      </span>
-                    )}
-                    {(order.awbCode || order.tracking?.trackingNumber) && (
-                      <span className="text-form-copper font-bold">
-                        AWB: {order.awbCode || order.tracking?.trackingNumber}
-                      </span>
-                    )}
-                  </div>
-                  {liveTrack && (
-                    <div className="pt-1.5 border-t border-form-border/40 space-y-1 text-[11px]">
-                      <p className="font-bold text-form-black">
-                        Courier Update: {liveTrack.currentStatus}
-                        {liveTrack.etd ? ` • ETD: ${liveTrack.etd}` : ''}
-                      </p>
-                      {(liveTrack.activities || []).slice(0, 4).map((act, i) => (
-                        <p key={i} className="text-form-muted">
-                          • {act.status}
-                          {act.location ? ` (${act.location})` : ''}
-                          {act.date ? ` — ${act.date}` : ''}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
+              {/* See All Updates Modal Trigger */}
+              <button
+                type="button"
+                onClick={() => setShowAllUpdates(true)}
+                className="inline-flex items-center gap-1 text-xs font-mono uppercase tracking-wider font-bold text-form-copper hover:underline pt-1"
+              >
+                <span>See All Updates</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
             </div>
 
             {/* Chat with us row */}

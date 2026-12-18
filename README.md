@@ -135,7 +135,11 @@ npm --prefix server test
 ---
 
 ## 4. Admin Credentials & Access
-   don't show it 
+
+- **Admin URL**: [`http://localhost:5173/admin`](http://localhost:5173/admin)
+- **Email**: `admin@form.com`
+- **Password**: `Admin@FORM2026!`
+
 > **Security Notice**: Please update this password after your first login via the Admin or Account settings.
 
 ---

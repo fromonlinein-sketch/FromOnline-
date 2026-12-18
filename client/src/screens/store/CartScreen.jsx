@@ -6,7 +6,6 @@ import { useCartStore } from '@/store/cart.store';
 import { CartItem } from '@/components/cart/CartItem';
 import { OrderSummary } from '@/components/cart/OrderSummary';
 import { CouponInput } from '@/components/cart/CouponInput';
-import { PincodeChecker } from '@/components/shipping/PincodeChecker';
 import { Section } from '@/components/layout/Section';
 import { Button } from '@/components/ui/Button';
 import { SEO } from '@/components/common/SEO';
@@ -64,7 +63,6 @@ export const CartScreen = () => {
                     Order Summary
                   </h3>
                   <CouponInput />
-                  <PincodeChecker compact />
                   <OrderSummary />
                   <Link to="/checkout" className="block pt-2">
                     <Button variant="copper" size="lg" className="w-full justify-between">

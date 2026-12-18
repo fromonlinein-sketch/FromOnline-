@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Save, Printer, CheckCircle2, Truck, Loader2 } from 'lucide-react';
+import { ArrowLeft, Save, Printer, CheckCircle2 } from 'lucide-react';
 import { ordersApi } from '@/api/orders.api';
 import { useUIStore } from '@/store/ui.store';
 import { formatPrice } from '@/utils/formatPrice';
@@ -25,28 +25,14 @@ export const OrderDetailAdminScreen = () => {
   const [cancelReason, setCancelReason] = useState('');
   const [showCancelBox, setShowCancelBox] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
-  const [isShipping, setIsShipping] = useState(false);
 
   React.useEffect(() => {
     if (order) {
       setOrderStatus(order.orderStatus);
-      setCarrier(order.courierName || order.tracking?.carrier || 'Delhivery');
-      setTrackingNumber(order.awbCode || order.tracking?.trackingNumber || '');
+      setCarrier(order.tracking?.carrier || 'Delhivery');
+      setTrackingNumber(order.tracking?.trackingNumber || '');
     }
   }, [order]);
-
-  const handleShipViaShiprocket = async () => {
-    try {
-      setIsShipping(true);
-      const res = await ordersApi.shipOrderAdmin(id);
-      addToast({ type: 'success', message: res?.message || 'Shipment scheduled via Shiprocket' });
-      refetch();
-    } catch (err) {
-      addToast({ type: 'error', message: err.message || 'Shiprocket dispatch failed' });
-    } finally {
-      setIsShipping(false);
-    }
-  };
 
   if (isLoading) return <Loader text="Loading order details..." />;
   if (!order) return <p className="text-gray-400 font-mono">Order not found</p>;
@@ -167,70 +153,6 @@ export const OrderDetailAdminScreen = () => {
               </button>
             );
           })}
-        </div>
-      </div>
-
-      {/* Shiprocket Dispatch & AWB Card */}
-      <div className="p-6 bg-[#171922] border border-[#262a38] rounded-xl space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#262a38] pb-3">
-          <h3 className="font-display uppercase tracking-wider text-xs font-bold text-white flex items-center gap-2">
-            <Truck className="w-4 h-4 text-form-copper" /> Shiprocket Shipping Details
-          </h3>
-          <button
-            type="button"
-            onClick={handleShipViaShiprocket}
-            disabled={
-              isShipping ||
-              Boolean(order.awbCode) ||
-              ['cancelled', 'returned', 'delivered'].includes(order.orderStatus) ||
-              (order.paymentMethod === 'RAZORPAY' && order.paymentStatus !== 'PAID')
-            }
-            className="px-3.5 py-1.5 rounded bg-form-copper hover:bg-form-saffron text-white font-mono text-xs font-bold uppercase transition-colors disabled:opacity-40 inline-flex items-center gap-1.5"
-          >
-            {isShipping ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Truck className="w-3.5 h-3.5" />}
-            <span>
-              {order.awbCode
-                ? 'AWB Assigned'
-                : isShipping
-                ? 'Scheduling...'
-                : 'Ship / Retry via Shiprocket'}
-            </span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 font-mono text-xs">
-          <div>
-            <p className="text-gray-400 text-[10px] uppercase">Shipping Status</p>
-            <p className="text-white font-bold uppercase mt-0.5">
-              {String(order.shippingStatus || 'pending_shipment').replace(/_/g, ' ')}
-            </p>
-          </div>
-          <div>
-            <p className="text-gray-400 text-[10px] uppercase">Courier</p>
-            <p className="text-white font-bold mt-0.5">
-              {order.courierName || order.tracking?.carrier || '—'}
-            </p>
-          </div>
-          <div>
-            <p className="text-gray-400 text-[10px] uppercase">AWB Code</p>
-            <p className="text-form-copper font-bold mt-0.5">
-              {order.awbCode || order.tracking?.trackingNumber || '—'}
-            </p>
-          </div>
-          <div>
-            <p className="text-gray-400 text-[10px] uppercase">Shiprocket Order ID</p>
-            <p className="text-gray-200 mt-0.5">{order.shiprocketOrderId || '—'}</p>
-          </div>
-          <div>
-            <p className="text-gray-400 text-[10px] uppercase">Shipment ID</p>
-            <p className="text-gray-200 mt-0.5">{order.shipmentId || '—'}</p>
-          </div>
-          <div>
-            <p className="text-gray-400 text-[10px] uppercase">Shipping Charge</p>
-            <p className="text-gray-200 mt-0.5">
-              {order.shippingCharge ? formatPrice(order.shippingCharge) : '—'}
-            </p>
-          </div>
         </div>
       </div>
 

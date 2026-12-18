@@ -8,10 +8,7 @@
     "start": "node init && node src/server.js",
     "dev": "node init && node --watch src/server.js",
     "seed": "node src/seed/seed.js",
-    "test": "node test-api.js",
-    "cf:dev": "wrangler dev",
-    "cf:deploy": "wrangler deploy",
-    "cf:dry-run": "wrangler deploy --dry-run"
+    "test": "node test-api.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
@@ -29,10 +26,6 @@
     "razorpay": "^2.9.5"
   },
   "devDependencies": {
-    "mongodb-memory-server": "^10.1.3",
-    "wrangler": "^4.86.0"
-  },
-  "overrides": {
-    "iconv-lite": "^0.6.3"
+    "mongodb-memory-server": "^10.1.3"
   }
 }

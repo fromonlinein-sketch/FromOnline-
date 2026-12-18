@@ -19,9 +19,9 @@ app.use(
 );
 
 // Cross-Origin Resource Sharing
-const getAllowedOrigins = () => [
-  ...(ENV.CLIENT_URL ? ENV.CLIENT_URL.split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean) : []),
-  ...(ENV.SITE_URL ? [ENV.SITE_URL.trim().replace(/\/+$/, '')] : []),
+const allowedOrigins = [
+  ...(ENV.CLIENT_URL ? ENV.CLIENT_URL.split(',').map((o) => o.trim()).filter(Boolean) : []),
+  ...(process.env.SITE_URL ? [process.env.SITE_URL.trim().replace(/\/+$/, '')] : []),
   'https://fromonline.in',
   'https://www.fromonline.in',
   'https://form-ecommerce.vercel.app',
@@ -32,9 +32,8 @@ const getAllowedOrigins = () => [
 const corsOptions = {
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
-    const normalized = origin.trim().replace(/\/+$/, '');
-    const isVercelPreview = /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(normalized);
-    if (getAllowedOrigins().includes(normalized) || isVercelPreview || ENV.NODE_ENV !== 'production') {
+    const isVercelPreview = /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin);
+    if (allowedOrigins.includes(origin) || isVercelPreview || ENV.NODE_ENV !== 'production') {
       return callback(null, true);
     }
     return callback(new Error('Not allowed by CORS'));
@@ -98,8 +97,8 @@ app.get('/sitemap.xml', async (req, res) => {
     ]);
 
     const baseUrl = (
-      ENV.SITE_URL ||
-      ENV.CLIENT_URL.split(',')[0]?.trim() ||
+      process.env.SITE_URL ||
+      ENV.CLIENT_URL ||
       'https://form-ecommerce.vercel.app'
     ).replace(/\/+$/, '');
 
@@ -131,9 +130,8 @@ app.get('/sitemap.xml', async (req, res) => {
   }
 });
 
-// Mount modular API routes under /api/v1, /api, and / fallback
+// Mount modular API routes under /api/v1 (and / fallback if VITE_API_BASE_URL omits /api/v1)
 app.use('/api/v1', routes);
-app.use('/api', routes);
 app.use('/', routes);
 
 // 404 handler for unknown routes

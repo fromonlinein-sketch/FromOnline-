@@ -1,0 +1,5 @@
+{
+  "debugPortAddress": "127.0.0.1:54990",
+  "defaultEntrypointService": "core:user:fromonline-api",
+  "userWorkerService": "core:user:fromonline-api"
+}

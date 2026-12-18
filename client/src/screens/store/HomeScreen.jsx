@@ -144,7 +144,7 @@ export const HomeScreen = () => {
       />
 
       {/* 1. Compact Hero Slideshow */}
-      <HeroSlider banners={banners} isLoading={bannersLoading} />
+      <HeroSlider banners={banners} isLoading={bannersLoading || bannersError} />
 
       {/* 2. Featured / New Arrivals Grid (Direct buy from front page) */}
       <section className="py-8 sm:py-12 bg-form-cream">

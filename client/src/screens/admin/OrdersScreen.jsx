@@ -1,40 +1,24 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Eye, Truck, Loader2 } from 'lucide-react';
+import { Eye, Edit } from 'lucide-react';
 import { ordersApi } from '@/api/orders.api';
 import { DataTable } from '@/components/admin/DataTable';
 import { formatPrice } from '@/utils/formatPrice';
 import { Badge } from '@/components/ui/Badge';
-import { useUIStore } from '@/store/ui.store';
 
 export const OrdersScreen = () => {
-  const { addToast } = useUIStore();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState('');
-  const [shippingOrderId, setShippingOrderId] = useState(null);
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['admin-orders', page, search, statusFilter],
     queryFn: () => ordersApi.getAllAdmin({ page, search, status: statusFilter || undefined, limit: 15 }),
   });
 
   const orders = data?.data || [];
   const pagination = data?.pagination;
-
-  const handleQuickShip = async (orderId) => {
-    try {
-      setShippingOrderId(orderId);
-      const res = await ordersApi.shipOrderAdmin(orderId);
-      addToast({ type: 'success', message: res?.message || 'Shipment scheduled via Shiprocket' });
-      refetch();
-    } catch (err) {
-      addToast({ type: 'error', message: err.message || 'Shiprocket dispatch failed' });
-    } finally {
-      setShippingOrderId(null);
-    }
-  };
 
   const columns = [
     {
@@ -75,18 +59,6 @@ export const OrdersScreen = () => {
       ),
     },
     {
-      header: 'Shipping',
-      cell: (row) => (
-        <div className="font-mono text-[10px] space-y-0.5">
-          <p className="uppercase text-gray-300 font-bold">
-            {String(row.shippingStatus || 'pending_shipment').replace(/_/g, ' ')}
-          </p>
-          {row.courierName && <p className="text-gray-400">{row.courierName}</p>}
-          {row.awbCode && <p className="text-form-copper font-bold">AWB: {row.awbCode}</p>}
-        </div>
-      ),
-    },
-    {
       header: 'Date',
       cell: (row) => (
         <span className="font-mono text-[10px] text-gray-400">
@@ -96,37 +68,14 @@ export const OrdersScreen = () => {
     },
     {
       header: 'Actions',
-      cell: (row) => {
-        const canShip =
-          !row.awbCode &&
-          !['cancelled', 'returned', 'delivered'].includes(row.orderStatus) &&
-          !(row.paymentMethod === 'RAZORPAY' && row.paymentStatus !== 'PAID');
-        return (
-          <div className="flex items-center gap-1.5">
-            {canShip && (
-              <button
-                type="button"
-                onClick={() => handleQuickShip(row._id)}
-                disabled={shippingOrderId === row._id}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-form-copper hover:bg-form-saffron text-white font-mono text-[11px] font-bold transition-colors disabled:opacity-50"
-              >
-                {shippingOrderId === row._id ? (
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                ) : (
-                  <Truck className="w-3 h-3" />
-                )}
-                Ship
-              </button>
-            )}
-            <Link
-              to={`/admin/orders/${row._id}`}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#202432] text-form-copper hover:bg-form-copper hover:text-white font-mono text-[11px] font-bold transition-colors"
-            >
-              <Eye className="w-3 h-3" /> Details
-            </Link>
-          </div>
-        );
-      },
+      cell: (row) => (
+        <Link
+          to={`/admin/orders/${row._id}`}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#202432] text-form-copper hover:bg-form-copper hover:text-white font-mono text-[11px] font-bold transition-colors"
+        >
+          <Eye className="w-3 h-3" /> Details
+        </Link>
+      ),
     },
   ];
 
