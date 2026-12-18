@@ -3,11 +3,7 @@ import razorpay from '../../config/razorpay.js';
 import { ENV } from '../../config/env.js';
 import { Order } from '../orders/order.model.js';
 import { sendOrderInvoiceEmail } from '../orders/order.service.js';
-<<<<<<< HEAD
-import { validateAndDecrementStock } from '../products/product.service.js';
-=======
 import { shipOrderWorkflow } from '../shiprocket/shiprocket.service.js';
->>>>>>> 2a9ff27e24390b038884854996b7fc48eec0ae13
 import { ApiError } from '../../utils/ApiError.js';
 
 export const createRazorpayOrderService = async (orderId) => {
