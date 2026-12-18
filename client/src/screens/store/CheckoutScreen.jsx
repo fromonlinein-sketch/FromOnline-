@@ -13,7 +13,6 @@ import { authApi } from '@/api/auth.api';
 
 import { Section } from '@/components/layout/Section';
 import { OrderSummary } from '@/components/cart/OrderSummary';
-import { RazorpayQrModal } from '@/components/cart/RazorpayQrModal';
 import { PincodeChecker } from '@/components/shipping/PincodeChecker';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -40,7 +39,6 @@ export const CheckoutScreen = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [updatingSku, setUpdatingSku] = useState(null);
   const [failedPayment, setFailedPayment] = useState(null); // { order, errorMessage }
-  const [qrPayment, setQrPayment] = useState(null); // { order, qrData }
   const [isLocating, setIsLocating] = useState(false);
   const [selectedAddressId, setSelectedAddressId] = useState(null);
   const [makePrimary, setMakePrimary] = useState(false);
@@ -253,18 +251,6 @@ export const CheckoutScreen = () => {
 
       // 2. If Online Payment (Razorpay) was chosen
       if (paymentMethod === 'RAZORPAY') {
-        const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 768;
-        if (isDesktop) {
-          try {
-            const qrRes = await paymentsApi.createRazorpayQr(order._id);
-            if (qrRes?.data?.imageUrl) {
-              setQrPayment({ order, qrData: qrRes.data });
-              return;
-            }
-          } catch {
-            // Fallback to Standard Razorpay Checkout if QR API is not enabled
-          }
-        }
         await openRazorpayCheckout(order);
         return;
       }
@@ -784,49 +770,6 @@ export const CheckoutScreen = () => {
           </form>
         </div>
       </Section>
-
-      <RazorpayQrModal
-        isOpen={!!qrPayment}
-        order={qrPayment?.order}
-        qrData={qrPayment?.qrData}
-        onSuccess={(paidOrder) => {
-          const targetOrderNumber = paidOrder?.orderNumber || qrPayment?.order?.orderNumber;
-          setQrPayment(null);
-          try {
-            trackPurchase(paidOrder || qrPayment?.order);
-          } catch {
-            // ignore analytics errors
-          }
-          clearCart().catch(() => {});
-          navigate(`/order-success/${targetOrderNumber}`, { replace: true });
-        }}
-        onSwitchToCheckout={async () => {
-          const targetOrder = qrPayment?.order;
-          setQrPayment(null);
-          if (targetOrder) {
-            try {
-              await openRazorpayCheckout(targetOrder);
-            } catch (err) {
-              addToast({ type: 'error', message: err.message || 'Could not open Razorpay Checkout' });
-            }
-          }
-        }}
-        onClose={async () => {
-          const orderId = qrPayment?.order?._id;
-          setQrPayment(null);
-          if (orderId) {
-            try {
-              await ordersApi.abandonPending(orderId);
-            } catch {
-              // ignore
-            }
-            addToast({
-              type: 'error',
-              message: 'Payment cancelled. Order was not placed.',
-            });
-          }
-        }}
-      />
     </>
   );
 };
