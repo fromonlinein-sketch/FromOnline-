@@ -108,7 +108,9 @@ export const ProductCard = ({ product, initialColorIndex = 0 }) => {
     <div
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="group relative flex flex-col bg-white border border-form-border/60 overflow-hidden transition-all duration-500 hover:border-form-copper/40 hover:shadow-2xl hover:-translate-y-1"
+      className={`group relative flex flex-col bg-white border border-form-border/60 overflow-hidden transition-all duration-500 hover:border-form-copper/40 hover:shadow-2xl hover:-translate-y-1 ${
+        isSoldOut ? 'opacity-60' : ''
+      }`}
     >
       {/* Product Image Stage */}
       <Link to={productHref} className="relative block aspect-[3/4] overflow-hidden bg-form-bone">
@@ -143,7 +145,9 @@ export const ProductCard = ({ product, initialColorIndex = 0 }) => {
             width="600"
             height="800"
             alt={images[0]?.altText || (currentColor?.name ? `${product.name} in ${currentColor.name}` : product.name)}
-            className="h-full w-full object-cover object-center transition-all duration-700 ease-out group-hover:scale-110"
+            className={`h-full w-full object-cover object-center transition-all duration-700 ease-out group-hover:scale-110 ${
+              isSoldOut ? 'opacity-75 grayscale-[35%]' : ''
+            }`}
             loading="lazy"
           />
         </div>

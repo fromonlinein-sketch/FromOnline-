@@ -351,3 +351,20 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
 
   res.json({ success: true, message: 'Order status updated', data: order });
 });
+
+// Admin: Delete order
+export const deleteOrderAdmin = asyncHandler(async (req, res) => {
+  const order = await Order.findById(req.params.id);
+  if (!order) throw new ApiError(404, 'Order not found');
+
+  const hadDeductedStock =
+    !['cancelled', 'returned'].includes(order.orderStatus) &&
+    (order.paymentMethod === 'COD' || order.paymentStatus === 'PAID');
+
+  if (hadDeductedStock && order.items?.length) {
+    await restoreStock(order.items);
+  }
+
+  await Order.findByIdAndDelete(order._id);
+  res.json({ success: true, message: `Order #${order.orderNumber} deleted` });
+});

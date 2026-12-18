@@ -14,4 +14,5 @@ export const ordersApi = {
   getAllAdmin: (params) => api.get('/orders/admin/all', { params }),
   updateStatus: (id, data) => api.patch(`/orders/admin/${id}/status`, data),
   shipOrderAdmin: (id) => api.post(`/admin/orders/${id}/ship`),
+  deleteOrderAdmin: (id) => api.delete(`/orders/admin/${id}`),
 };
