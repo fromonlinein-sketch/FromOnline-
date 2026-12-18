@@ -6,7 +6,8 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "alias": {
-    "mongoose": "./node_modules/mongoose/index.js"
+    "mongoose": "./node_modules/mongoose/index.js",
+    "iconv-lite": "./src/shims/iconv-lite.cjs"
   },
   "vars": {
     "NODE_ENV": "production",
