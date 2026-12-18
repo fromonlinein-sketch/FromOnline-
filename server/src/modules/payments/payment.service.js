@@ -7,6 +7,7 @@ import {
 } from '../../config/razorpay.js';
 import { ENV } from '../../config/env.js';
 import { Order } from '../orders/order.model.js';
+import { Cart } from '../cart/cart.model.js';
 import { validateAndDecrementStock } from '../products/product.service.js';
 import { sendOrderInvoiceEmail } from '../orders/order.service.js';
 import { shipOrderWorkflow } from '../shiprocket/shiprocket.service.js';
@@ -61,6 +62,11 @@ async function markOrderAsPaid({ order, razorpayOrderId, razorpayPaymentId, razo
   }
 
   await order.save();
+
+  // Clear user's cart in DB once payment is confirmed
+  if (order.user) {
+    await Cart.updateOne({ user: order.user }, { $set: { items: [] } }).catch(() => {});
+  }
 
   // Auto-create Shiprocket order -> assign AWB -> schedule pickup (never fails customer verification)
   await shipOrderWorkflow(order, { throwOnError: false });
@@ -353,14 +359,24 @@ export const checkRazorpayOrderStatusService = async (orderId) => {
   return { paid: false, paymentStatus: order.paymentStatus };
 };
 
-function getFrontendBaseUrl() {
+function getFrontendBaseUrl(originOrReferer = '') {
+  try {
+    if (originOrReferer) {
+      const parsed = new URL(originOrReferer);
+      if (parsed.hostname === 'fromonline.in' || parsed.hostname === 'www.fromonline.in') {
+        return `${parsed.protocol}//${parsed.host}`;
+      }
+    }
+  } catch {
+    // ignore invalid URL
+  }
   const siteUrl = String(ENV.SITE_URL || '').trim().replace(/\/+$/, '');
   if (siteUrl && siteUrl.includes('fromonline.in')) return siteUrl;
-  return 'https://www.fromonline.in';
+  return 'https://fromonline.in';
 }
 
-export const handleRazorpayCallbackService = async (payload = {}) => {
-  const frontendUrl = getFrontendBaseUrl();
+export const handleRazorpayCallbackService = async (payload = {}, originOrReferer = '') => {
+  const frontendUrl = getFrontendBaseUrl(originOrReferer);
 
   const razorpayOrderId =
     payload.razorpay_order_id ||

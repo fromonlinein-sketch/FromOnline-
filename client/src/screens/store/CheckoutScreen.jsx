@@ -39,27 +39,29 @@ export const CheckoutScreen = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [updatingSku, setUpdatingSku] = useState(null);
   const [failedPayment, setFailedPayment] = useState(null); // { order, errorMessage }
-  const [activeRazorpayOrder, setActiveRazorpayOrder] = useState(() => {
-    try {
-      const saved = localStorage.getItem('form_pending_rzp_order');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
   const [isLocating, setIsLocating] = useState(false);
   const [selectedAddressId, setSelectedAddressId] = useState(null);
   const [makePrimary, setMakePrimary] = useState(false);
 
   useEffect(() => {
-    if (!activeRazorpayOrder?.orderId) return;
+    let isChecking = false;
 
-    let cancelled = false;
-    const verifyReturnedPayment = async () => {
+    const checkPendingFromStorage = async () => {
+      if (isChecking) return;
+      let pending = null;
       try {
-        const res = await ordersApi.getOrderStatus(activeRazorpayOrder.orderId);
+        const raw = localStorage.getItem('form_pending_rzp_order');
+        pending = raw ? JSON.parse(raw) : null;
+      } catch {
+        pending = null;
+      }
+      if (!pending?.orderId) return;
+
+      isChecking = true;
+      try {
+        const res = await ordersApi.getOrderStatus(pending.orderId);
         const statusData = res?.data;
-        if (cancelled || !statusData) return;
+        if (!statusData) return;
 
         if (statusData.paymentStatus === 'PAID') {
           try {
@@ -67,49 +69,34 @@ export const CheckoutScreen = () => {
           } catch {
             // ignore
           }
-          setActiveRazorpayOrder(null);
-          setFailedPayment(null);
           clearCart().catch(() => {});
-          navigate(`/thank-you?order=${encodeURIComponent(statusData.orderId || activeRazorpayOrder.orderId)}`, {
+          navigate(`/thank-you?order=${encodeURIComponent(statusData.orderId || pending.orderId)}`, {
             replace: true,
           });
-          return;
-        }
-
-        if (statusData.paymentStatus === 'FAILED') {
+        } else if (statusData.paymentStatus === 'FAILED') {
           try {
             localStorage.removeItem('form_pending_rzp_order');
           } catch {
             // ignore
           }
-          setActiveRazorpayOrder(null);
-          navigate(`/payment-failed?order=${encodeURIComponent(statusData.orderId || activeRazorpayOrder.orderId)}`, {
+          navigate(`/payment-failed?order=${encodeURIComponent(statusData.orderId || pending.orderId)}`, {
             replace: true,
           });
         }
       } catch {
-        // ignore transient polling errors
+        // ignore transient network errors
+      } finally {
+        isChecking = false;
       }
     };
 
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        verifyReturnedPayment();
-      }
+    checkPendingFromStorage();
+    const handlePageShow = (event) => {
+      if (event.persisted) checkPendingFromStorage();
     };
-
-    verifyReturnedPayment();
-    const interval = setInterval(verifyReturnedPayment, 3000);
-    window.addEventListener('focus', verifyReturnedPayment);
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-      window.removeEventListener('focus', verifyReturnedPayment);
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
-  }, [activeRazorpayOrder?.orderId, clearCart, navigate]);
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, [clearCart, navigate]);
 
   const getSavedLocalAddress = () => {
     try {
@@ -363,7 +350,6 @@ export const CheckoutScreen = () => {
     let didFail = false;
 
     const pendingPayload = { orderId: order._id, orderNumber: order.orderNumber };
-    setActiveRazorpayOrder(pendingPayload);
     try {
       localStorage.setItem('form_pending_rzp_order', JSON.stringify(pendingPayload));
     } catch {
@@ -422,7 +408,6 @@ export const CheckoutScreen = () => {
             razorpaySignature: response.razorpay_signature,
           });
           setFailedPayment(null);
-          setActiveRazorpayOrder(null);
           try {
             localStorage.removeItem('form_pending_rzp_order');
           } catch {
@@ -443,7 +428,6 @@ export const CheckoutScreen = () => {
       },
       modal: {
         ondismiss: async () => {
-          setActiveRazorpayOrder(null);
           try {
             localStorage.removeItem('form_pending_rzp_order');
           } catch {

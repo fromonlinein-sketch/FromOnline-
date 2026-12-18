@@ -72,6 +72,7 @@ export const razorpayWebhook = asyncHandler(async (req, res) => {
 });
 
 export const razorpayCallback = asyncHandler(async (req, res) => {
-  const redirectUrl = await handleRazorpayCallbackService(req.body || {});
+  const originOrReferer = req.headers.origin || req.headers.referer || '';
+  const redirectUrl = await handleRazorpayCallbackService(req.body || {}, originOrReferer);
   res.redirect(303, redirectUrl);
 });
