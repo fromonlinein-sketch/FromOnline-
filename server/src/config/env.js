@@ -29,4 +29,21 @@ export const ENV = {
   SMTP_USER: clean(process.env.SMTP_USER, ''),
   SMTP_PASS: clean(process.env.SMTP_PASS, ''),
   EMAIL_FROM: clean(process.env.EMAIL_FROM, '"FROM Official" <noreply@from.clothing>'),
+  SITE_URL: clean(process.env.SITE_URL, 'https://fromonline.in'),
+};
+
+/**
+ * Sync Cloudflare Worker bindings/secrets (this.env) into process.env and ENV
+ */
+export const syncEnv = (workerEnv = {}) => {
+  if (!workerEnv || typeof workerEnv !== 'object') return;
+  for (const [key, val] of Object.entries(workerEnv)) {
+    if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+      const cleaned = clean(val);
+      process.env[key] = cleaned;
+      if (key in ENV) {
+        ENV[key] = key === 'PORT' || key === 'SMTP_PORT' ? Number(cleaned) || ENV[key] : cleaned;
+      }
+    }
+  }
 };
