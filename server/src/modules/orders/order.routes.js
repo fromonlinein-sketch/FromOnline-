@@ -8,6 +8,7 @@ import {
   returnMyOrder,
   sendOrderInvoice,
   abandonPendingOrder,
+  getOrderStatus,
   getAllOrdersAdmin,
   updateOrderStatus,
   deleteOrderAdmin,
@@ -23,6 +24,7 @@ router.post('/checkout', optionalAuth, placeOrder);
 router.get('/my-orders', authenticate, getMyOrders);
 router.post('/track', trackOrder);
 router.get('/:id/track', authenticate, trackOrderShipment);
+router.get('/:id/status', getOrderStatus);
 router.get('/:id', optionalAuth, getOrderDetail);
 router.post('/:id/cancel', authenticate, cancelMyOrder);
 router.post('/:id/return', authenticate, returnMyOrder);

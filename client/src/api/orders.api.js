@@ -4,6 +4,7 @@ export const ordersApi = {
   checkout: (data) => api.post('/orders/checkout', data),
   getMyOrders: () => api.get('/orders/my-orders'),
   getOrderDetail: (id) => api.get(`/orders/${id}`),
+  getOrderStatus: (id) => api.get(`/orders/${id}/status`),
   trackOrder: (data) => api.post('/orders/track', data),
   getLiveTracking: (id) => api.get(`/orders/${id}/track`),
   cancelOrder: (id, reason) => api.post(`/orders/${id}/cancel`, { reason }),

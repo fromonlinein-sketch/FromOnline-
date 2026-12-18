@@ -1,5 +1,7 @@
-import React, { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import React, { lazy, Suspense, useEffect } from 'react';
+import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { ordersApi } from '@/api/orders.api';
+import { useCartStore } from '@/store/cart.store';
 
 import { StoreLayout } from '@/components/layout/StoreLayout';
 import { AdminLayout } from '@/components/layout/AdminLayout';
@@ -16,6 +18,7 @@ import { SearchScreen } from '@/screens/store/SearchScreen';
 import { CartScreen } from '@/screens/store/CartScreen';
 import { CheckoutScreen } from '@/screens/store/CheckoutScreen';
 import { OrderSuccessScreen } from '@/screens/store/OrderSuccessScreen';
+import { PaymentFailedScreen } from '@/screens/store/PaymentFailedScreen';
 import { TrackOrderScreen } from '@/screens/store/TrackOrderScreen';
 import { PolicyScreen } from '@/screens/store/PolicyScreen';
 import { ContactScreen } from '@/screens/store/ContactScreen';
@@ -91,9 +94,86 @@ const AdminSuspenseFallback = () => (
   </div>
 );
 
+const PendingPaymentWatcher = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { clearCart } = useCartStore();
+
+  useEffect(() => {
+    if (
+      location.pathname.startsWith('/thank-you') ||
+      location.pathname.startsWith('/payment-failed') ||
+      location.pathname.startsWith('/order-success') ||
+      location.pathname.startsWith('/checkout')
+    ) {
+      return;
+    }
+
+    let pending = null;
+    try {
+      const raw = localStorage.getItem('form_pending_rzp_order');
+      pending = raw ? JSON.parse(raw) : null;
+    } catch {
+      pending = null;
+    }
+
+    if (!pending?.orderId) return;
+
+    let cancelled = false;
+    let attempts = 0;
+
+    const checkStatus = async () => {
+      try {
+        const res = await ordersApi.getOrderStatus(pending.orderId);
+        const statusData = res?.data;
+        if (cancelled || !statusData) return;
+
+        if (statusData.paymentStatus === 'PAID') {
+          try {
+            localStorage.removeItem('form_pending_rzp_order');
+          } catch {
+            // ignore
+          }
+          clearCart().catch(() => {});
+          navigate(`/thank-you?order=${encodeURIComponent(pending.orderId)}`, { replace: true });
+          return;
+        }
+
+        if (statusData.paymentStatus === 'FAILED') {
+          try {
+            localStorage.removeItem('form_pending_rzp_order');
+          } catch {
+            // ignore
+          }
+          navigate(`/payment-failed?order=${encodeURIComponent(pending.orderId)}`, { replace: true });
+          return;
+        }
+
+        attempts += 1;
+        if (attempts < 4) {
+          setTimeout(() => {
+            if (!cancelled) checkStatus();
+          }, 3000);
+        }
+      } catch {
+        // ignore transient errors
+      }
+    };
+
+    checkStatus();
+    return () => {
+      cancelled = true;
+    };
+  }, [location.pathname, clearCart, navigate]);
+
+  return null;
+};
+
 export const AppRoutes = () => {
   return (
-    <Routes>
+    <>
+      <PendingPaymentWatcher />
+      <Routes>
       {/* Customer Storefront Routes wrapped in StoreLayout */}
       <Route element={<StoreLayout />}>
         <Route index element={<HomeScreen />} />
@@ -105,6 +185,8 @@ export const AppRoutes = () => {
         <Route path="search" element={<SearchScreen />} />
         <Route path="cart" element={<CartScreen />} />
         <Route path="checkout" element={<CheckoutScreen />} />
+        <Route path="thank-you" element={<OrderSuccessScreen />} />
+        <Route path="payment-failed" element={<PaymentFailedScreen />} />
         <Route path="order-success/:orderNumber" element={<OrderSuccessScreen />} />
         <Route path="track-order" element={<TrackOrderScreen />} />
         <Route path="page/:slug" element={<PolicyScreen />} />
@@ -286,5 +368,6 @@ export const AppRoutes = () => {
         />
       </Route>
     </Routes>
+    </>
   );
 };

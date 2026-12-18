@@ -368,3 +368,39 @@ export const deleteOrderAdmin = asyncHandler(async (req, res) => {
   await Order.findByIdAndDelete(order._id);
   res.json({ success: true, message: `Order #${order.orderNumber} deleted` });
 });
+
+// Public/Customer: Get minimal order payment status (no sensitive data)
+export const getOrderStatus = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const query = /^[0-9a-fA-F]{24}$/.test(id) ? { _id: id } : { orderNumber: id };
+  let order = await Order.findOne(query).select('_id orderNumber paymentMethod paymentStatus orderStatus paymentDetails.razorpayOrderId');
+
+  if (!order) {
+    throw new ApiError(404, 'Order not found');
+  }
+
+  // If still PENDING on Razorpay, actively verify against Razorpay API
+  if (order.paymentMethod === 'RAZORPAY' && order.paymentStatus === 'PENDING' && order.paymentDetails?.razorpayOrderId) {
+    try {
+      const { checkRazorpayOrderStatusService } = await import('../payments/payment.service.js');
+      const checked = await checkRazorpayOrderStatusService(order._id);
+      if (checked?.order) {
+        order = checked.order;
+      } else if (checked?.paymentStatus) {
+        order.paymentStatus = checked.paymentStatus;
+      }
+    } catch {
+      // keep current DB status on transient API errors
+    }
+  }
+
+  res.json({
+    success: true,
+    data: {
+      orderId: String(order._id),
+      orderNumber: order.orderNumber,
+      paymentStatus: order.paymentStatus,
+      orderStatus: order.orderStatus,
+    },
+  });
+});

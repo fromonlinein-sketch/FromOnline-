@@ -18,22 +18,17 @@ app.use(
   })
 );
 
-// Cross-Origin Resource Sharing
+// Cross-Origin Resource Sharing (strictly fromonline.in in production)
 const allowedOrigins = [
-  ...(ENV.CLIENT_URL ? ENV.CLIENT_URL.split(',').map((o) => o.trim()).filter(Boolean) : []),
-  ...(process.env.SITE_URL ? [process.env.SITE_URL.trim().replace(/\/+$/, '')] : []),
   'https://fromonline.in',
   'https://www.fromonline.in',
-  'https://form-ecommerce.vercel.app',
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
+  ...(ENV.NODE_ENV !== 'production' ? ['http://localhost:5173', 'http://127.0.0.1:5173'] : []),
 ];
 
 const corsOptions = {
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
-    const isVercelPreview = /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin);
-    if (allowedOrigins.includes(origin) || isVercelPreview || ENV.NODE_ENV !== 'production') {
+    if (allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
     return callback(new Error('Not allowed by CORS'));

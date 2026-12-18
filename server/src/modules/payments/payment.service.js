@@ -2,6 +2,7 @@ import {
   createRazorpayOrderViaApi,
   createRazorpayQrCodeViaApi,
   fetchRazorpayQrPaymentsViaApi,
+  fetchRazorpayOrderPaymentsViaApi,
   getLiveRazorpayCredentials,
 } from '../../config/razorpay.js';
 import { ENV } from '../../config/env.js';
@@ -312,4 +313,121 @@ export const checkRazorpayQrStatusService = async (orderId) => {
   }
 
   return { paid: false, paymentStatus: order.paymentStatus };
+};
+
+export const checkRazorpayOrderStatusService = async (orderId) => {
+  const order = await Order.findById(orderId);
+  if (!order) throw new ApiError(404, 'Order not found');
+
+  if (order.paymentStatus === 'PAID') {
+    return { paid: true, order };
+  }
+
+  const razorpayOrderId = order.paymentDetails?.razorpayOrderId;
+  if (!razorpayOrderId) {
+    return { paid: false, paymentStatus: order.paymentStatus };
+  }
+
+  const payments = await fetchRazorpayOrderPaymentsViaApi(razorpayOrderId);
+  const successfulPayment = payments.find(
+    (p) => p.status === 'captured' || p.status === 'authorized'
+  );
+
+  if (successfulPayment) {
+    const updatedOrder = await markOrderAsPaid({
+      order,
+      razorpayOrderId,
+      razorpayPaymentId: successfulPayment.id,
+      razorpaySignature: 'razorpay_api_verified',
+    });
+    return { paid: true, order: updatedOrder };
+  }
+
+  const failedPayment = payments.find((p) => p.status === 'failed');
+  if (failedPayment && order.paymentStatus !== 'FAILED') {
+    order.paymentStatus = 'FAILED';
+    order.paymentDetails.razorpayPaymentId = failedPayment.id;
+    await order.save();
+  }
+
+  return { paid: false, paymentStatus: order.paymentStatus };
+};
+
+function getFrontendBaseUrl() {
+  const siteUrl = String(ENV.SITE_URL || '').trim().replace(/\/+$/, '');
+  if (siteUrl && siteUrl.includes('fromonline.in')) return siteUrl;
+  return 'https://www.fromonline.in';
+}
+
+export const handleRazorpayCallbackService = async (payload = {}) => {
+  const frontendUrl = getFrontendBaseUrl();
+
+  const razorpayOrderId =
+    payload.razorpay_order_id ||
+    payload['error[metadata][order_id]'] ||
+    payload?.error?.metadata?.order_id ||
+    '';
+  const razorpayPaymentId =
+    payload.razorpay_payment_id ||
+    payload['error[metadata][payment_id]'] ||
+    payload?.error?.metadata?.payment_id ||
+    '';
+  const razorpaySignature = payload.razorpay_signature || '';
+  const errorDescription =
+    payload['error[description]'] ||
+    payload?.error?.description ||
+    payload['error[reason]'] ||
+    payload?.error?.reason ||
+    '';
+
+  let order = null;
+  if (razorpayOrderId) {
+    order = await Order.findOne({ 'paymentDetails.razorpayOrderId': razorpayOrderId });
+  }
+
+  // Handle explicit Razorpay error callback
+  if (errorDescription || !razorpaySignature || !razorpayPaymentId) {
+    if (order && order.paymentStatus !== 'PAID') {
+      order.paymentStatus = 'FAILED';
+      if (razorpayPaymentId) order.paymentDetails.razorpayPaymentId = razorpayPaymentId;
+      order.tracking.statusUpdates.push({
+        status: 'pending_payment',
+        message: errorDescription ? `Payment failed: ${errorDescription}` : 'Payment cancelled or failed',
+        timestamp: new Date(),
+      });
+      await order.save();
+    }
+    const orderQuery = order ? `?order=${encodeURIComponent(String(order._id))}` : '';
+    return `${frontendUrl}/payment-failed${orderQuery}`;
+  }
+
+  if (!order) {
+    return `${frontendUrl}/payment-failed`;
+  }
+
+  // Idempotent: if already PAID, redirect straight to thank-you
+  if (order.paymentStatus === 'PAID') {
+    return `${frontendUrl}/thank-you?order=${encodeURIComponent(String(order._id))}`;
+  }
+
+  const { keySecret } = getLiveRazorpayCredentials();
+  const expectedSignature = await computeHmacSha256Hex(
+    keySecret,
+    `${razorpayOrderId}|${razorpayPaymentId}`
+  );
+
+  if (!timingSafeEqualHex(expectedSignature, String(razorpaySignature).trim())) {
+    order.paymentStatus = 'FAILED';
+    await order.save();
+    return `${frontendUrl}/payment-failed?order=${encodeURIComponent(String(order._id))}`;
+  }
+
+  await markOrderAsPaid({
+    order,
+    razorpayOrderId,
+    razorpayPaymentId,
+    razorpaySignature,
+  });
+
+  return `${frontendUrl}/thank-you?order=${encodeURIComponent(String(order._id))}`;
 };

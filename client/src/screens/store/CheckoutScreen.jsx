@@ -39,9 +39,77 @@ export const CheckoutScreen = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [updatingSku, setUpdatingSku] = useState(null);
   const [failedPayment, setFailedPayment] = useState(null); // { order, errorMessage }
+  const [activeRazorpayOrder, setActiveRazorpayOrder] = useState(() => {
+    try {
+      const saved = localStorage.getItem('form_pending_rzp_order');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
   const [isLocating, setIsLocating] = useState(false);
   const [selectedAddressId, setSelectedAddressId] = useState(null);
   const [makePrimary, setMakePrimary] = useState(false);
+
+  useEffect(() => {
+    if (!activeRazorpayOrder?.orderId) return;
+
+    let cancelled = false;
+    const verifyReturnedPayment = async () => {
+      try {
+        const res = await ordersApi.getOrderStatus(activeRazorpayOrder.orderId);
+        const statusData = res?.data;
+        if (cancelled || !statusData) return;
+
+        if (statusData.paymentStatus === 'PAID') {
+          try {
+            localStorage.removeItem('form_pending_rzp_order');
+          } catch {
+            // ignore
+          }
+          setActiveRazorpayOrder(null);
+          setFailedPayment(null);
+          clearCart().catch(() => {});
+          navigate(`/thank-you?order=${encodeURIComponent(statusData.orderId || activeRazorpayOrder.orderId)}`, {
+            replace: true,
+          });
+          return;
+        }
+
+        if (statusData.paymentStatus === 'FAILED') {
+          try {
+            localStorage.removeItem('form_pending_rzp_order');
+          } catch {
+            // ignore
+          }
+          setActiveRazorpayOrder(null);
+          navigate(`/payment-failed?order=${encodeURIComponent(statusData.orderId || activeRazorpayOrder.orderId)}`, {
+            replace: true,
+          });
+        }
+      } catch {
+        // ignore transient polling errors
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        verifyReturnedPayment();
+      }
+    };
+
+    verifyReturnedPayment();
+    const interval = setInterval(verifyReturnedPayment, 3000);
+    window.addEventListener('focus', verifyReturnedPayment);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      window.removeEventListener('focus', verifyReturnedPayment);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [activeRazorpayOrder?.orderId, clearCart, navigate]);
 
   const getSavedLocalAddress = () => {
     try {
@@ -294,13 +362,26 @@ export const CheckoutScreen = () => {
     setFailedPayment(null);
     let didFail = false;
 
+    const pendingPayload = { orderId: order._id, orderNumber: order.orderNumber };
+    setActiveRazorpayOrder(pendingPayload);
+    try {
+      localStorage.setItem('form_pending_rzp_order', JSON.stringify(pendingPayload));
+    } catch {
+      // ignore storage errors
+    }
+
     const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 768;
+    const apiBaseUrl = (
+      import.meta.env.VITE_API_BASE_URL || 'https://fromonline.fromonline-in.workers.dev/api/v1'
+    ).replace(/\/+$/, '');
 
     const rzp = new window.Razorpay({
       key: liveKeyId,
       order_id: razorpayData.razorpayOrderId,
       name: 'FROM',
       description: `Order #${order.orderNumber}`,
+      redirect: true,
+      callback_url: `${apiBaseUrl}/payments/razorpay/callback`,
       prefill: {
         name: shippingData.name,
         email: shippingData.email,
@@ -341,14 +422,19 @@ export const CheckoutScreen = () => {
             razorpaySignature: response.razorpay_signature,
           });
           setFailedPayment(null);
+          setActiveRazorpayOrder(null);
+          try {
+            localStorage.removeItem('form_pending_rzp_order');
+          } catch {
+            // ignore
+          }
           try {
             trackPurchase(order);
           } catch {
             // ignore analytics errors
           }
-          const finalOrderNumber = verifyRes?.data?.orderNumber || order.orderNumber;
           clearCart().catch(() => {});
-          navigate(`/order-success/${finalOrderNumber}`, { replace: true });
+          navigate(`/thank-you?order=${encodeURIComponent(order._id)}`, { replace: true });
         } catch (err) {
           const msg = err.message || 'Payment verification failed';
           setFailedPayment({ order, errorMessage: msg });
@@ -357,7 +443,26 @@ export const CheckoutScreen = () => {
       },
       modal: {
         ondismiss: async () => {
+          setActiveRazorpayOrder(null);
+          try {
+            localStorage.removeItem('form_pending_rzp_order');
+          } catch {
+            // ignore
+          }
           if (didFail) return;
+          // Check once if payment actually succeeded before dismissing (mobile UPI return)
+          try {
+            const statusRes = await ordersApi.getOrderStatus(order._id);
+            if (statusRes?.data?.paymentStatus === 'PAID') {
+              clearCart().catch(() => {});
+              navigate(`/thank-you?order=${encodeURIComponent(order._id)}`, {
+                replace: true,
+              });
+              return;
+            }
+          } catch {
+            // ignore
+          }
           try {
             await ordersApi.abandonPending(order._id);
           } catch {

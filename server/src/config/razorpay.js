@@ -116,3 +116,30 @@ export async function fetchRazorpayQrPaymentsViaApi(qrId) {
 
   return data?.items || [];
 }
+
+/**
+ * Fetches payments for a Razorpay Order ID directly from Razorpay API
+ * (used when mobile UPI app redirect suspends or reloads the browser tab).
+ */
+export async function fetchRazorpayOrderPaymentsViaApi(razorpayOrderId) {
+  const { keyId, keySecret } = getLiveRazorpayCredentials();
+  const authHeader = `Basic ${btoa(`${keyId}:${keySecret}`)}`;
+
+  const response = await fetch(
+    `https://api.razorpay.com/v1/orders/${encodeURIComponent(razorpayOrderId)}/payments`,
+    {
+      method: 'GET',
+      headers: {
+        Authorization: authHeader,
+      },
+    }
+  );
+
+  const data = await response.json();
+  if (!response.ok) {
+    const errMsg = data?.error?.description || 'Failed to fetch Razorpay order payments';
+    throw new ApiError(response.status >= 400 && response.status < 500 ? response.status : 502, errMsg);
+  }
+
+  return data?.items || [];
+}
