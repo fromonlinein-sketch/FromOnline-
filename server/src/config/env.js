@@ -37,7 +37,8 @@ export const ENV = {
  */
 export const syncEnv = (workerEnv = {}) => {
   if (!workerEnv || typeof workerEnv !== 'object') return;
-  for (const [key, val] of Object.entries(workerEnv)) {
+
+  const applyValue = (key, val) => {
     if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
       const cleaned = clean(val);
       process.env[key] = cleaned;
@@ -45,5 +46,15 @@ export const syncEnv = (workerEnv = {}) => {
         ENV[key] = key === 'PORT' || key === 'SMTP_PORT' ? Number(cleaned) || ENV[key] : cleaned;
       }
     }
+  };
+
+  for (const key of Object.keys(ENV)) {
+    if (workerEnv[key] !== undefined) {
+      applyValue(key, workerEnv[key]);
+    }
+  }
+
+  for (const [key, val] of Object.entries(workerEnv)) {
+    applyValue(key, val);
   }
 };

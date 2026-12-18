@@ -6,11 +6,14 @@ import { ApiError } from '../utils/ApiError.js';
  * and enforces live-mode keys only.
  */
 export function getLiveRazorpayCredentials() {
-  const keyId = String(ENV.RAZORPAY_KEY_ID || '').trim();
-  const keySecret = String(ENV.RAZORPAY_KEY_SECRET || '').trim();
+  const keyId = String(ENV.RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID || '').trim();
+  const keySecret = String(ENV.RAZORPAY_KEY_SECRET || process.env.RAZORPAY_KEY_SECRET || '').trim();
 
   if (!keyId || !keySecret) {
-    throw new ApiError(500, 'Razorpay live keys are not configured on the server.');
+    const missing = [!keyId && 'RAZORPAY_KEY_ID', !keySecret && 'RAZORPAY_KEY_SECRET']
+      .filter(Boolean)
+      .join(' & ');
+    throw new ApiError(500, `Razorpay live keys are not configured on the server (missing: ${missing}).`);
   }
 
   if (keyId.startsWith('rzp_test_') || !keyId.startsWith('rzp_live_')) {
