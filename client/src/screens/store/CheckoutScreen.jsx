@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { ShieldCheck, Percent, CreditCard, Banknote, MapPin, LocateFixed, Trash2 } from 'lucide-react';
+import { ShieldCheck, Percent, CreditCard, Banknote, MapPin, LocateFixed, Trash2, AlertTriangle, RotateCcw } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 
 import { useCartStore } from '@/store/cart.store';
@@ -13,7 +13,6 @@ import { authApi } from '@/api/auth.api';
 
 import { Section } from '@/components/layout/Section';
 import { OrderSummary } from '@/components/cart/OrderSummary';
-import { OnlinePaymentModal } from '@/components/cart/OnlinePaymentModal';
 import { PincodeChecker } from '@/components/shipping/PincodeChecker';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -38,8 +37,7 @@ export const CheckoutScreen = () => {
 
   const [paymentMethod, setPaymentMethod] = useState('RAZORPAY'); // RAZORPAY gets 5% discount
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [pendingPayment, setPendingPayment] = useState(null); // { order, razorpayOrderId }
-  const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
+  const [failedPayment, setFailedPayment] = useState(null); // { order, errorMessage }
   const [isLocating, setIsLocating] = useState(false);
   const [selectedAddressId, setSelectedAddressId] = useState(null);
   const [makePrimary, setMakePrimary] = useState(false);
@@ -235,72 +233,7 @@ export const CheckoutScreen = () => {
 
       // 2. If Online Payment (Razorpay) was chosen
       if (paymentMethod === 'RAZORPAY') {
-        const razorpayOrderRes = await paymentsApi.createRazorpayOrder(order._id);
-        const razorpayData = razorpayOrderRes?.data;
-
-        // If real Razorpay keys are configured on server, open official Razorpay Checkout
-        if (!razorpayData?.isSimulated && razorpayData?.keyId) {
-          const loaded = await new Promise((resolve) => {
-            if (window.Razorpay) return resolve(true);
-            const script = document.createElement('script');
-            script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-            script.onload = () => resolve(true);
-            script.onerror = () => resolve(false);
-            document.body.appendChild(script);
-          });
-
-          if (loaded && window.Razorpay) {
-            const rzp = new window.Razorpay({
-              key: razorpayData.keyId,
-              amount: razorpayData.amount,
-              currency: razorpayData.currency || 'INR',
-              name: 'FROM',
-              description: `Order #${order.orderNumber}`,
-              order_id: razorpayData.razorpayOrderId,
-              prefill: {
-                name: shippingData.name,
-                email: shippingData.email,
-                contact: shippingData.phone,
-              },
-              theme: { color: '#c85a2b' },
-              handler: async (response) => {
-                try {
-                  await paymentsApi.verifyPayment({
-                    orderId: order._id,
-                    razorpayOrderId: response.razorpay_order_id,
-                    razorpayPaymentId: response.razorpay_payment_id,
-                    razorpaySignature: response.razorpay_signature,
-                  });
-                  await clearCart();
-                  navigate(`/order-success/${order.orderNumber}`);
-                } catch (err) {
-                  addToast({ type: 'error', message: err.message || 'Payment verification failed' });
-                }
-              },
-              modal: {
-                ondismiss: async () => {
-                  try {
-                    await ordersApi.abandonPending(order._id);
-                  } catch {
-                    // ignore
-                  }
-                  addToast({
-                    type: 'error',
-                    message: 'Payment cancelled. Order was not placed.',
-                  });
-                },
-              },
-            });
-            rzp.open();
-            return;
-          }
-        }
-
-        // Fallback to QR / UPI App / Card / NetBanking modal in test/simulated mode
-        setPendingPayment({
-          order,
-          razorpayOrderId: razorpayData?.razorpayOrderId || `rzp_ord_${Date.now()}`,
-        });
+        await openRazorpayCheckout(order);
         return;
       }
 
@@ -315,25 +248,111 @@ export const CheckoutScreen = () => {
     }
   };
 
-  const handleConfirmOnlinePayment = async ({ method }) => {
-    if (!pendingPayment) return;
+  const openRazorpayCheckout = async (order) => {
+    const liveKeyId = String(import.meta.env.VITE_RAZORPAY_KEY_ID || '').trim();
+    if (!liveKeyId || liveKeyId.startsWith('rzp_test_') || !liveKeyId.startsWith('rzp_live_')) {
+      throw new Error('Razorpay live key (VITE_RAZORPAY_KEY_ID) is not configured.');
+    }
+
+    const razorpayOrderRes = await paymentsApi.createRazorpayOrder(order._id);
+    const razorpayData = razorpayOrderRes?.data;
+    if (!razorpayData?.razorpayOrderId) {
+      throw new Error('Failed to initialize Razorpay order');
+    }
+
+    const loaded = await new Promise((resolve) => {
+      if (window.Razorpay) return resolve(true);
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+
+    if (!loaded || !window.Razorpay) {
+      throw new Error('Unable to load Razorpay Checkout. Please check your connection and retry.');
+    }
+
+    setFailedPayment(null);
+    let didFail = false;
+
+    const rzp = new window.Razorpay({
+      key: liveKeyId,
+      order_id: razorpayData.razorpayOrderId,
+      name: 'FROM',
+      description: `Order #${order.orderNumber}`,
+      prefill: {
+        name: shippingData.name,
+        email: shippingData.email,
+        contact: shippingData.phone,
+      },
+      theme: { color: '#c85a2b' },
+      handler: async (response) => {
+        try {
+          await paymentsApi.verifyPayment({
+            orderId: order._id,
+            razorpayOrderId: response.razorpay_order_id,
+            razorpayPaymentId: response.razorpay_payment_id,
+            razorpaySignature: response.razorpay_signature,
+          });
+          setFailedPayment(null);
+          trackPurchase(order);
+          await clearCart();
+          navigate(`/order-success/${order.orderNumber}`);
+        } catch (err) {
+          const msg = err.message || 'Payment verification failed';
+          setFailedPayment({ order, errorMessage: msg });
+          addToast({ type: 'error', message: msg });
+        }
+      },
+      modal: {
+        ondismiss: async () => {
+          if (didFail) return;
+          try {
+            await ordersApi.abandonPending(order._id);
+          } catch {
+            // ignore
+          }
+          addToast({
+            type: 'error',
+            message: 'Payment cancelled. Order was not placed.',
+          });
+        },
+      },
+    });
+
+    rzp.on('payment.failed', async (response) => {
+      didFail = true;
+      const errDesc =
+        response?.error?.description ||
+        response?.error?.reason ||
+        'Payment failed. Please try again.';
+      try {
+        await paymentsApi.markFailed({
+          orderId: order._id,
+          razorpayOrderId: response?.error?.metadata?.order_id || razorpayData.razorpayOrderId,
+          razorpayPaymentId: response?.error?.metadata?.payment_id || '',
+          reason: errDesc,
+        });
+      } catch {
+        // ignore secondary error
+      }
+      setFailedPayment({ order, errorMessage: errDesc });
+      addToast({ type: 'error', message: errDesc });
+    });
+
+    rzp.open();
+  };
+
+  const handleRetryPayment = async () => {
+    if (!failedPayment?.order) return;
     try {
-      setIsVerifyingPayment(true);
-      await paymentsApi.verifyPayment({
-        orderId: pendingPayment.order._id,
-        razorpayOrderId: pendingPayment.razorpayOrderId,
-        razorpayPaymentId: `pay_${method}_${Date.now()}`,
-        razorpaySignature: 'sig_verified',
-      });
-      trackPurchase(pendingPayment.order);
-      await clearCart();
-      const orderNum = pendingPayment.order.orderNumber;
-      setPendingPayment(null);
-      navigate(`/order-success/${orderNum}`);
+      setIsSubmitting(true);
+      await openRazorpayCheckout(failedPayment.order);
     } catch (err) {
-      addToast({ type: 'error', message: err.message || 'Payment verification failed' });
+      addToast({ type: 'error', message: err.message || 'Could not reopen Razorpay Checkout' });
     } finally {
-      setIsVerifyingPayment(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -622,6 +641,31 @@ export const CheckoutScreen = () => {
 
                 <OrderSummary paymentMethod={paymentMethod} />
 
+                {failedPayment && (
+                  <div className="p-4 border border-red-400 bg-red-50 text-red-900 space-y-3">
+                    <div className="flex items-start gap-2.5">
+                      <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                      <div className="text-xs space-y-1">
+                        <p className="font-mono font-bold uppercase tracking-wider">
+                          Payment Failed — Order #{failedPayment.order.orderNumber}
+                        </p>
+                        <p className="text-red-800">{failedPayment.errorMessage}</p>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="copper"
+                      size="sm"
+                      className="w-full"
+                      onClick={handleRetryPayment}
+                      isLoading={isSubmitting}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 mr-2" />
+                      Retry Razorpay Payment
+                    </Button>
+                  </div>
+                )}
+
                 <Button
                   type="submit"
                   variant="copper"
@@ -643,28 +687,6 @@ export const CheckoutScreen = () => {
           </form>
         </div>
       </Section>
-
-      <OnlinePaymentModal
-        isOpen={!!pendingPayment}
-        onClose={async () => {
-          const orderId = pendingPayment?.order?._id;
-          setPendingPayment(null);
-          if (orderId) {
-            try {
-              await ordersApi.abandonPending(orderId);
-            } catch {
-              // ignore
-            }
-            addToast({
-              type: 'error',
-              message: 'Payment cancelled. Order was not placed.',
-            });
-          }
-        }}
-        order={pendingPayment?.order}
-        onConfirmPayment={handleConfirmOnlinePayment}
-        isProcessing={isVerifyingPayment}
-      />
     </>
   );
 };

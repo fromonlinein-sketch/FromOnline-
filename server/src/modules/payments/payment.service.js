@@ -1,94 +1,59 @@
-import crypto from 'crypto';
-import razorpay from '../../config/razorpay.js';
+import { createRazorpayOrderViaApi, getLiveRazorpayCredentials } from '../../config/razorpay.js';
 import { ENV } from '../../config/env.js';
 import { Order } from '../orders/order.model.js';
+import { validateAndDecrementStock } from '../products/product.service.js';
 import { sendOrderInvoiceEmail } from '../orders/order.service.js';
 import { shipOrderWorkflow } from '../shiprocket/shiprocket.service.js';
 import { ApiError } from '../../utils/ApiError.js';
 
-export const createRazorpayOrderService = async (orderId) => {
-  const order = await Order.findById(orderId);
-  if (!order) throw new ApiError(404, 'Order not found');
+const encoder = new TextEncoder();
 
-  const amountInPaise = Math.round(order.total * 100);
+async function computeHmacSha256Hex(secret, message) {
+  const key = await globalThis.crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const signatureBuffer = await globalThis.crypto.subtle.sign('HMAC', key, encoder.encode(message));
+  const bytes = new Uint8Array(signatureBuffer);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
 
-  // If Razorpay SDK is configured with live/test API keys
-  if (razorpay && ENV.RAZORPAY_KEY_ID !== 'rzp_test_placeholder') {
-    const razorpayOrder = await razorpay.orders.create({
-      amount: amountInPaise,
-      currency: 'INR',
-      receipt: order.orderNumber,
-      notes: {
-        orderId: String(order._id),
-        customerEmail: order.customerEmail,
-      },
-    });
-
-    order.paymentDetails.razorpayOrderId = razorpayOrder.id;
-    await order.save();
-
-    return {
-      razorpayOrderId: razorpayOrder.id,
-      amount: razorpayOrder.amount,
-      currency: razorpayOrder.currency,
-      keyId: ENV.RAZORPAY_KEY_ID,
-    };
+function timingSafeEqualHex(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) {
+    return false;
   }
-
-  // Simulated test mode if keys are placeholders
-  const simulatedOrderId = `order_sim_${Date.now()}`;
-  order.paymentDetails.razorpayOrderId = simulatedOrderId;
-  await order.save();
-
-  return {
-    razorpayOrderId: simulatedOrderId,
-    amount: amountInPaise,
-    currency: 'INR',
-    keyId: ENV.RAZORPAY_KEY_ID,
-    isSimulated: true,
-  };
-};
-
-export const verifyRazorpayPaymentService = async ({
-  orderId,
-  razorpayOrderId,
-  razorpayPaymentId,
-  razorpaySignature,
-}) => {
-  const order = await Order.findById(orderId);
-  if (!order) throw new ApiError(404, 'Order not found');
-
-  // If in live/test mode with secret key
-  if (ENV.RAZORPAY_KEY_SECRET && ENV.RAZORPAY_KEY_SECRET !== 'rzp_test_secret_placeholder') {
-    const body = `${razorpayOrderId}|${razorpayPaymentId}`;
-    const expectedSignature = crypto
-      .createHmac('sha256', ENV.RAZORPAY_KEY_SECRET)
-      .update(body.toString())
-      .digest('hex');
-
-    if (expectedSignature !== razorpaySignature) {
-      order.paymentStatus = 'FAILED';
-      await order.save();
-      throw new ApiError(400, 'Payment signature verification failed');
-    }
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   }
+  return diff === 0;
+}
 
-  // Decrement stock ONLY when payment is verified & not already paid
+async function markOrderAsPaid({ order, razorpayOrderId, razorpayPaymentId, razorpaySignature }) {
   if (order.paymentStatus !== 'PAID') {
     await validateAndDecrementStock(order.items);
   }
 
-  // Mark as paid and confirm order ONLY after payment is verified
   order.paymentStatus = 'PAID';
   order.orderStatus = 'placed';
-  order.paymentDetails.razorpayOrderId = razorpayOrderId;
-  order.paymentDetails.razorpayPaymentId = razorpayPaymentId;
-  order.paymentDetails.razorpaySignature = razorpaySignature || 'simulated_sig';
-  order.tracking.statusUpdates.push({
-    status: 'placed',
-    message: 'Payment received & order confirmed',
-    timestamp: new Date(),
-  });
+  if (razorpayOrderId) order.paymentDetails.razorpayOrderId = razorpayOrderId;
+  if (razorpayPaymentId) order.paymentDetails.razorpayPaymentId = razorpayPaymentId;
+  if (razorpaySignature) order.paymentDetails.razorpaySignature = razorpaySignature;
+
+  const alreadyLogged = order.tracking?.statusUpdates?.some(
+    (u) => u.status === 'placed' && u.message === 'Payment received & order confirmed'
+  );
+  if (!alreadyLogged) {
+    order.tracking.statusUpdates.push({
+      status: 'placed',
+      message: 'Payment received & order confirmed',
+      timestamp: new Date(),
+    });
+  }
+
   await order.save();
 
   // Auto-create Shiprocket order -> assign AWB -> schedule pickup (never fails customer verification)
@@ -98,4 +63,180 @@ export const verifyRazorpayPaymentService = async ({
   sendOrderInvoiceEmail(order).catch((e) => console.error('Payment invoice email error:', e));
 
   return order;
+}
+
+export const createRazorpayOrderService = async (orderId) => {
+  const order = await Order.findById(orderId);
+  if (!order) throw new ApiError(404, 'Order not found');
+  if (order.paymentMethod !== 'RAZORPAY') {
+    throw new ApiError(400, 'Order is not configured for online Razorpay payment');
+  }
+  if (order.paymentStatus === 'PAID') {
+    throw new ApiError(400, 'Order is already paid');
+  }
+
+  // Server-calculated amount in paise
+  const amountInPaise = Math.round(Number(order.total || 0) * 100);
+  if (!Number.isFinite(amountInPaise) || amountInPaise <= 0) {
+    throw new ApiError(400, 'Invalid order amount for Razorpay payment');
+  }
+
+  const { razorpayOrder, keyId } = await createRazorpayOrderViaApi({
+    amountInPaise,
+    currency: 'INR',
+    receipt: order.orderNumber,
+    notes: {
+      orderId: String(order._id),
+      orderNumber: order.orderNumber,
+      customerEmail: order.customerEmail,
+    },
+  });
+
+  order.paymentDetails.razorpayOrderId = razorpayOrder.id;
+  if (order.paymentStatus === 'FAILED') {
+    order.paymentStatus = 'PENDING';
+  }
+  await order.save();
+
+  return {
+    razorpayOrderId: razorpayOrder.id,
+    amount: razorpayOrder.amount,
+    currency: razorpayOrder.currency,
+    keyId,
+  };
+};
+
+export const verifyRazorpayPaymentService = async ({
+  orderId,
+  razorpayOrderId,
+  razorpayPaymentId,
+  razorpaySignature,
+}) => {
+  if (!orderId || !razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+    throw new ApiError(400, 'Missing Razorpay payment verification parameters');
+  }
+
+  const order = await Order.findById(orderId);
+  if (!order) throw new ApiError(404, 'Order not found');
+
+  if (
+    order.paymentDetails?.razorpayOrderId &&
+    order.paymentDetails.razorpayOrderId !== razorpayOrderId
+  ) {
+    throw new ApiError(400, 'Razorpay order ID mismatch');
+  }
+
+  const { keySecret } = getLiveRazorpayCredentials();
+  const body = `${razorpayOrderId}|${razorpayPaymentId}`;
+  const expectedSignature = await computeHmacSha256Hex(keySecret, body);
+
+  if (!timingSafeEqualHex(expectedSignature, String(razorpaySignature).trim())) {
+    if (order.paymentStatus !== 'PAID') {
+      order.paymentStatus = 'FAILED';
+      await order.save();
+    }
+    throw new ApiError(400, 'Payment signature verification failed');
+  }
+
+  if (order.paymentStatus === 'PAID') {
+    return order;
+  }
+
+  return markOrderAsPaid({
+    order,
+    razorpayOrderId,
+    razorpayPaymentId,
+    razorpaySignature,
+  });
+};
+
+export const markRazorpayPaymentFailedService = async ({
+  orderId,
+  razorpayOrderId,
+  razorpayPaymentId,
+  reason,
+}) => {
+  if (!orderId) throw new ApiError(400, 'Order ID is required');
+  const order = await Order.findById(orderId);
+  if (!order) throw new ApiError(404, 'Order not found');
+
+  if (order.paymentStatus === 'PAID') {
+    return order;
+  }
+
+  order.paymentStatus = 'FAILED';
+  if (razorpayOrderId) order.paymentDetails.razorpayOrderId = razorpayOrderId;
+  if (razorpayPaymentId) order.paymentDetails.razorpayPaymentId = razorpayPaymentId;
+  order.tracking.statusUpdates.push({
+    status: 'pending_payment',
+    message: reason ? `Payment failed: ${reason}` : 'Online payment failed',
+    timestamp: new Date(),
+  });
+  await order.save();
+
+  return order;
+};
+
+export const handleRazorpayWebhookService = async ({ rawBody, signature }) => {
+  const webhookSecret = String(ENV.RAZORPAY_WEBHOOK_SECRET || '').trim();
+  if (!webhookSecret) {
+    throw new ApiError(500, 'RAZORPAY_WEBHOOK_SECRET is not configured');
+  }
+  if (!rawBody || !signature) {
+    throw new ApiError(400, 'Missing webhook payload or signature');
+  }
+
+  const expectedSignature = await computeHmacSha256Hex(webhookSecret, rawBody);
+  if (!timingSafeEqualHex(expectedSignature, String(signature).trim())) {
+    throw new ApiError(400, 'Invalid Razorpay webhook signature');
+  }
+
+  const event = JSON.parse(rawBody);
+  const eventName = event?.event;
+  const paymentEntity = event?.payload?.payment?.entity;
+  const orderEntity = event?.payload?.order?.entity;
+
+  const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id;
+  const razorpayPaymentId = paymentEntity?.id || '';
+  const notesOrderId = paymentEntity?.notes?.orderId || orderEntity?.notes?.orderId;
+
+  let order = null;
+  if (razorpayOrderId) {
+    order = await Order.findOne({ 'paymentDetails.razorpayOrderId': razorpayOrderId });
+  }
+  if (!order && notesOrderId) {
+    order = await Order.findById(notesOrderId);
+  }
+  if (!order) {
+    return { received: true, matched: false };
+  }
+
+  if (eventName === 'payment.captured' || eventName === 'order.paid') {
+    if (order.paymentStatus !== 'PAID') {
+      await markOrderAsPaid({
+        order,
+        razorpayOrderId: razorpayOrderId || order.paymentDetails?.razorpayOrderId,
+        razorpayPaymentId,
+        razorpaySignature: order.paymentDetails?.razorpaySignature || 'webhook_verified',
+      });
+    }
+    return { received: true, matched: true, status: 'PAID' };
+  }
+
+  if (eventName === 'payment.failed') {
+    if (order.paymentStatus !== 'PAID') {
+      order.paymentStatus = 'FAILED';
+      if (razorpayPaymentId) order.paymentDetails.razorpayPaymentId = razorpayPaymentId;
+      const reason = paymentEntity?.error_description || paymentEntity?.error_reason || 'Payment failed';
+      order.tracking.statusUpdates.push({
+        status: 'pending_payment',
+        message: `Payment failed (webhook): ${reason}`,
+        timestamp: new Date(),
+      });
+      await order.save();
+    }
+    return { received: true, matched: true, status: 'FAILED' };
+  }
+
+  return { received: true, matched: true, ignoredEvent: eventName };
 };

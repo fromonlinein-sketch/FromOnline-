@@ -1,4 +1,3 @@
-import crypto from 'crypto';
 import { Order } from './order.model.js';
 import { User } from '../users/user.model.js';
 import { createNewOrder, cancelOrderService, returnOrderService, sendOrderInvoiceEmail } from './order.service.js';
@@ -36,7 +35,7 @@ export const placeOrder = asyncHandler(async (req, res) => {
       guestUser = await User.create({
         name: String(customerName).trim(),
         email: normalizedEmail,
-        password: crypto.randomBytes(16).toString('hex'),
+        password: Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''),
         phone: String(customerPhone).trim(),
         role: 'customer',
         addresses: [

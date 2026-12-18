@@ -1,8 +1,18 @@
-import crypto from 'crypto';
 import { User } from '../users/user.model.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { generateToken } from '../../utils/generateToken.js';
 import { sendEmail } from '../../utils/sendEmail.js';
+
+function randomHex(byteLength) {
+  const bytes = new Uint8Array(byteLength);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function sha256Hex(value) {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 export const registerUser = async ({ name, email, password, phone }) => {
   const existingUser = await User.findOne({ email: email.toLowerCase() });
@@ -49,7 +59,7 @@ export const directLoginUser = async ({ email, name, phone }) => {
     user = await User.create({
       name: derivedName,
       email: normalizedEmail,
-      password: crypto.randomBytes(16).toString('hex'),
+      password: randomHex(16),
       phone: phone?.trim() || '',
       role: 'customer',
     });
@@ -95,8 +105,8 @@ export const forgotPassword = async (email) => {
     return { message: 'If an account exists with this email, password reset instructions have been sent.' };
   }
 
-  const resetToken = crypto.randomBytes(32).toString('hex');
-  user.resetPasswordToken = crypto.createHash('sha256').update(resetToken).digest('hex');
+  const resetToken = randomHex(32);
+  user.resetPasswordToken = await sha256Hex(resetToken);
   user.resetPasswordExpires = Date.now() + 60 * 60 * 1000; // 1 hour
   await user.save();
 
@@ -120,7 +130,7 @@ export const forgotPassword = async (email) => {
 };
 
 export const resetPassword = async (token, newPassword) => {
-  const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+  const hashedToken = await sha256Hex(token);
   const user = await User.findOne({
     resetPasswordToken: hashedToken,
     resetPasswordExpires: { $gt: Date.now() },

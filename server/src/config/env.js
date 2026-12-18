@@ -20,8 +20,8 @@ export const ENV = {
   CLOUDINARY_API_KEY: clean(process.env.CLOUDINARY_API_KEY, ''),
   CLOUDINARY_API_SECRET: clean(process.env.CLOUDINARY_API_SECRET, ''),
 
-  RAZORPAY_KEY_ID: clean(process.env.RAZORPAY_KEY_ID, 'rzp_test_placeholder'),
-  RAZORPAY_KEY_SECRET: clean(process.env.RAZORPAY_KEY_SECRET, 'rzp_test_secret_placeholder'),
+  RAZORPAY_KEY_ID: clean(process.env.RAZORPAY_KEY_ID, ''),
+  RAZORPAY_KEY_SECRET: clean(process.env.RAZORPAY_KEY_SECRET, ''),
   RAZORPAY_WEBHOOK_SECRET: clean(process.env.RAZORPAY_WEBHOOK_SECRET, ''),
 
   SMTP_HOST: clean(process.env.SMTP_HOST, ''),

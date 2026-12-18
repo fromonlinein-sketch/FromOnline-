@@ -1,4 +1,9 @@
-import { createRazorpayOrderService, verifyRazorpayPaymentService } from './payment.service.js';
+import {
+  createRazorpayOrderService,
+  verifyRazorpayPaymentService,
+  markRazorpayPaymentFailedService,
+  handleRazorpayWebhookService,
+} from './payment.service.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 
 export const createRazorpayOrder = asyncHandler(async (req, res) => {
@@ -20,4 +25,26 @@ export const verifyRazorpayPayment = asyncHandler(async (req, res) => {
     message: 'Payment verified successfully. Order confirmed.',
     data: order,
   });
+});
+
+export const markRazorpayPaymentFailed = asyncHandler(async (req, res) => {
+  const { orderId, razorpayOrderId, razorpayPaymentId, reason } = req.body;
+  const order = await markRazorpayPaymentFailedService({
+    orderId,
+    razorpayOrderId,
+    razorpayPaymentId,
+    reason,
+  });
+  res.json({
+    success: true,
+    message: 'Payment marked as failed.',
+    data: order,
+  });
+});
+
+export const razorpayWebhook = asyncHandler(async (req, res) => {
+  const signature = req.headers['x-razorpay-signature'];
+  const rawBody = req.rawBody || JSON.stringify(req.body || {});
+  const result = await handleRazorpayWebhookService({ rawBody, signature });
+  res.json({ success: true, ...result });
 });
